@@ -48,3 +48,11 @@ npm run dev
 npm run lint
 npm run build
 npm start
+
+---
+
+<div align="center">
+
+Made with 💖 by **HandleVault Digital**
+
+</div>
