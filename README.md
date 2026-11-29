@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./sovereign-cross-stitch.png" alt="Embroidery hoop with a pink cross-stitch heart pattern, a needle and thread skeins" width="700" />
+<img src="./assets/sovereign-cross-stitch.png" alt="Embroidery hoop with a pink cross-stitch heart pattern, a needle and thread skeins" width="700" />
 
 # 🧵 Sovereign Cross Stitch
 
@@ -9,6 +9,8 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
 ![Bun](https://img.shields.io/badge/Bun-000000?logo=bun&logoColor=white)
+
+[🌐 Open the App](https://handlevault-official.github.io/sovereign-cross-stitch/) · [☕ Support on Ko-fi](https://ko-fi.com/handlevaultofficial)
 
 </div>
 
