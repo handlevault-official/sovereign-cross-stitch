@@ -12,7 +12,7 @@ Heirloom & Wedding Cross-Stitch Pattern Generator built with React, TypeScript, 
 
 [🌐 Open the App](https://handlevault-official.github.io/sovereign-cross-stitch/) · [☕ Support on Ko-fi](https://ko-fi.com/handlevaultofficial)
 
-</div>
+</div
 
 ---
 
@@ -29,20 +29,3 @@ Heirloom & Wedding Cross-Stitch Pattern Generator built with React, TypeScript, 
 
 ---
 
-## GitHub Setup & Local Development
-
-```bash
-# Clone from GitHub
-git clone [https://github.com/handlevault-official/sovereign-cross-stitch.git](https://github.com/handlevault-official/sovereign-cross-stitch.git)
-cd sovereign-cross-stitch
-
-# Install dependencies
-npm install
-
-# Start full-stack dev server (Express + Vite on port 3000)
-npm run dev
-
-# Type-check & production build
-npm run lint
-npm run build
-npm start
