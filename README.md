@@ -1,6 +1,12 @@
-# Sovereign Cross Stitch Pattern Studio
+<div align="center">
+
+<img src="./sovereign-cross-stitch.png" alt="Embroidery hoop with a pink cross-stitch heart pattern, a needle and thread skeins" width="700" />
+
+# 🧵 Sovereign Cross Stitch Pattern Studio
 
 Heirloom & Wedding Cross-Stitch Pattern Generator built with React, TypeScript, Vite, Tailwind CSS, jsPDF, JSZip, and D3.js.
+
+---
 
 ## Features
 
@@ -12,7 +18,14 @@ Heirloom & Wedding Cross-Stitch Pattern Generator built with React, TypeScript, 
   - Automatic 50×70 stitch sheet tiling (Sheets 1–9 on standard `150×150` heirloom grids) with 10×10 bold markers, center-mark arrows, and Print Preview modal.
   - **Stitcher's Kit (.ZIP) Export:** Bundles the multi-page PDF pattern booklet, DMC Floss Usage CSV, high-resolution cropped PNG chart tiles per sheet, and manifest summary into a single offline ZIP archive.
   - High-resolution PNG/JPG grid image export & social progress sharing card.
-- **Ko-fi Membership:** Direct membership & supporter tiers via [ko-fi.com/handlevaultofficial/tiers](https://ko-fi.com/handlevaultofficial/tiers).
+ 
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Bun](https://img.shields.io/badge/Bun-000000?logo=bun&logoColor=white)
+
+</div>
+
+---
 
 ## GitHub Setup & Local Development
 
@@ -31,4 +44,13 @@ npm run dev
 npm run lint
 npm run build
 npm start
+
+
+---
+
+<div align="center">
+
+Built by **HandleVault Digital**
+
+</div>
 ```
