@@ -1,10 +1,8 @@
 import React from 'react';
-import { Sparkles, Check, Globe, Code2 } from 'lucide-react';
+import { Heart, Globe, Code2, ExternalLink } from 'lucide-react';
+import { KOFI_MEMBERSHIP_URL } from '../utils/pricing';
 
 interface HeaderProps {
-  isPro: boolean;
-  unlockedSheetsCount?: number;
-  onOpenCheckout: () => void;
   onOpenCodeBox: () => void;
   language: 'en' | 'fil';
   setLanguage: (lang: 'en' | 'fil') => void;
@@ -13,9 +11,6 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  isPro,
-  unlockedSheetsCount = 0,
-  onOpenCheckout,
   onOpenCodeBox,
   language,
   setLanguage,
@@ -85,7 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
                   : ''
               }`}
             >
-              {language === 'fil' ? 'Commercial Licensing' : 'Commercial Licensing'}
+              {language === 'fil' ? 'Ko-fi Membership' : 'Ko-fi Membership'}
             </button>
           </nav>
 
@@ -111,24 +106,16 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="font-semibold">{language === 'en' ? 'FIL' : 'ENG'}</span>
             </button>
 
-            {isPro ? (
-              <div className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg whitespace-nowrap">
-                <Check className="w-3.5 h-3.5 text-emerald-700" />
-                <span>{language === 'fil' ? 'All Sheets Unlocked (PRO)' : 'PRO License Active'}</span>
-              </div>
-            ) : (
-              <button
-                onClick={onOpenCheckout}
-                className="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#2C2523] hover:bg-[#433936] rounded-lg shadow-sm transition-all whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[#E6C687]" />
-                <span>
-                  {unlockedSheetsCount > 0
-                    ? `${unlockedSheetsCount} Sheet · Upgrade ($2.49/sh)`
-                    : 'Unlock Ko-fi ($2.49/sh · $22.41)'}
-                </span>
-              </button>
-            )}
+            <a
+              href={KOFI_MEMBERSHIP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#FF5E5B] hover:bg-[#E54D4A] rounded-lg shadow-sm transition-all whitespace-nowrap shrink-0"
+            >
+              <Heart className="w-3.5 h-3.5 fill-white/25" />
+              <span>{language === 'fil' ? 'Ko-fi Membership' : 'Join Membership'}</span>
+              <ExternalLink className="w-3 h-3 opacity-85" />
+            </a>
           </div>
         </div>
       </div>

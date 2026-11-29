@@ -4,11 +4,11 @@ import { calculateFabricSpecs } from './colorMatcher';
 import { calculateBackstitchStats } from './outlineDetector';
 import { loadAnnotations } from './annotationStorage';
 import { generateFlossInventoryCsv } from './exportData';
-import { KOFI_PROFILE_URL, BUNDLE_PRICE_USD, PER_SHEET_PRICE_USD, formatUsd } from './pricing';
+import { KOFI_MEMBERSHIP_URL } from './pricing';
 import { PatternData, ProjectAnnotation } from '../types';
 
 export interface PDFExportOptions {
-  isPro: boolean;
+  isPro?: boolean;
   unlockedSheets?: number[];
   language?: 'en' | 'fil';
   pageSize?: 'a4' | 'letter';
@@ -28,7 +28,7 @@ function hexToRgb(hex: string): [number, number, number] {
 }
 
 export async function generatePatternPdf(pattern: PatternData, options: PDFExportOptions): Promise<Blob> {
-  const { isPro, unlockedSheets = [], language = 'en', pageSize = 'a4' } = options;
+  const { isPro = true, unlockedSheets = [], language = 'en', pageSize = 'a4' } = options;
   const unlockedSet = new Set<number>(unlockedSheets);
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -174,14 +174,9 @@ export async function generatePatternPdf(pattern: PatternData, options: PDFExpor
   const tileCols = Math.ceil(pattern.width / 50);
   const tileRows = Math.ceil(pattern.height / 70);
   const totalPatternSheets = tileCols * tileRows;
-  const hasAnyUnlock = isPro || unlockedSet.size > 0;
   const totalChartPages = totalPatternSheets;
-
-  const footerText = isPro
-    ? '★ Sovereign Heirloom Commercial License Active · Unlimited Reproduction & Sales Permitted'
-    : unlockedSet.size > 0
-    ? `★ Partial Sheet License Active (${unlockedSet.size} Sheet${unlockedSet.size === 1 ? '' : 's'} Unlocked) · Unlock All at ${KOFI_PROFILE_URL}`
-    : `⚠ FREE PREVIEW EDITION · UNLOCK SHEETS (${formatUsd(PER_SHEET_PRICE_USD, true)}/SHEET OR ${formatUsd(BUNDLE_PRICE_USD)} ALL-IN) AT KO-FI.COM/HANDLEVAULTOFFICIAL`;
+  const footerText =
+    '★ Sovereign Heirloom Commercial & Member Edition · Unlimited Reproduction Permitted';
   doc.text(footerText, pageWidth / 2, pageHeight - margin + 2, { align: 'center' });
 
   // ==========================================
@@ -959,7 +954,7 @@ export async function generatePatternPdf(pattern: PatternData, options: PDFExpor
     for (let c = 0; c < tileCols; c++) {
       const sheetNumber = pageIndex;
       const isSheetUnlocked = isPro || unlockedSet.has(sheetNumber);
-      const shouldInclude = isPro || (hasAnyUnlock ? isSheetUnlocked || sheetNumber === 1 : sheetNumber === 1);
+      const shouldInclude = true;
 
       if (!shouldInclude) {
         pageIndex++;
@@ -1293,23 +1288,16 @@ export async function generatePatternPdf(pattern: PatternData, options: PDFExpor
         doc.text(sheetAnnList, gridOriginX + 2.5, gridOriginY + actualGridH + 9.2);
       }
 
-      // Free Tier Watermark (only drawn on sheets that are NOT unlocked)
+      // Watermark overlay only if explicitly disabled via isPro: false
       if (!isPro && !unlockedSet.has(pageIndex)) {
         doc.saveGraphicsState();
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(26);
-        doc.setTextColor(200, 50, 50);
+        doc.setFontSize(22);
+        doc.setTextColor(180, 60, 60);
         doc.text(
-          'SAMPLE PREVIEW ONLY · UNLOCK AT KO-FI',
+          'KO-FI MEMBERSHIP EDITION · ko-fi.com/handlevaultofficial',
           pageWidth / 2,
           pageHeight / 2,
-          { align: 'center', angle: 45 }
-        );
-        doc.setFontSize(13);
-        doc.text(
-          `Unlock this sheet (${formatUsd(PER_SHEET_PRICE_USD, true)}) or all (${formatUsd(BUNDLE_PRICE_USD)}) at ko-fi.com/handlevaultofficial`,
-          pageWidth / 2,
-          pageHeight / 2 + 12,
           { align: 'center', angle: 45 }
         );
         doc.restoreGraphicsState();
@@ -1523,18 +1511,18 @@ async function renderChartTileToPngBlob(
     });
   }
 
-  // Watermark only when locked
+  // Watermark only if explicitly requested as locked
   if (!isSheetUnlocked) {
     ctx.save();
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.rotate(-Math.PI / 6);
     ctx.fillStyle = 'rgba(185, 28, 28, 0.22)';
-    ctx.font = 'bold 46px sans-serif';
+    ctx.font = 'bold 42px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('SAMPLE PREVIEW · KO-FI UNLOCK', 0, -24);
+    ctx.fillText('KO-FI MEMBERSHIP EDITION', 0, -20);
     ctx.font = 'bold 22px sans-serif';
-    ctx.fillText(`ko-fi.com/handlevaultofficial ($${PER_SHEET_PRICE_USD}/sheet)`, 0, 26);
+    ctx.fillText('ko-fi.com/handlevaultofficial/tiers', 0, 24);
     ctx.restore();
   }
 
@@ -1568,8 +1556,7 @@ export async function generateStitchersKitZip(
   pattern: PatternData,
   options: StitchersKitOptions
 ): Promise<Blob> {
-  const { isPro, unlockedSheets = [], language = 'en', pageSize = 'a4', onProgress } = options;
-  const unlockedSet = new Set<number>(unlockedSheets);
+  const { isPro = true, unlockedSheets = [], language = 'en', pageSize = 'a4', onProgress } = options;
   const cleanTitle = (pattern.coupleNames || pattern.title).replace(/[^a-zA-Z0-9]+/g, '_');
 
   const zip = new JSZip();
@@ -1599,10 +1586,7 @@ export async function generateStitchersKitZip(
   let sheetNumber = 1;
   for (let r = 0; r < tileRows; r++) {
     for (let c = 0; c < tileCols; c++) {
-      const isSheetUnlocked = isPro || unlockedSet.has(sheetNumber);
-      const shouldInclude = isPro || isSheetUnlocked || sheetNumber === 1;
-
-      if (shouldInclude && tilesFolder) {
+      if (tilesFolder) {
         const pct = 40 + Math.round((sheetNumber / totalSheets) * 50);
         onProgress?.(
           language === 'fil'
@@ -1618,7 +1602,7 @@ export async function generateStitchersKitZip(
           tileH,
           sheetNumber,
           totalSheets,
-          isSheetUnlocked
+          true
         );
         const padded = String(sheetNumber).padStart(2, '0');
         tilesFolder.file(
@@ -1644,21 +1628,15 @@ export async function generateStitchersKitZip(
     `Cut Fabric +3": ${fabricSpecs.cutFabricInchesW}" x ${fabricSpecs.cutFabricInchesH}"`,
     `DMC Palette:    ${pattern.palette.length} colors (~${totalSkeins} total skeins)`,
     `Total Sheets:   ${totalSheets} (${tileCols} cols x ${tileRows} rows, 50x70 sts per sheet)`,
-    `License Status: ${
-      isPro
-        ? 'FULL UNLOCKED PRO LICENSE'
-        : unlockedSet.size > 0
-        ? `PER-SHEET UNLOCKED (${Array.from(unlockedSet).sort((a, b) => a - b).join(', ')})`
-        : 'FREE SAMPLE PREVIEW (Sheet 1 watermarked)'
-    }`,
+    `Edition:        FULL MULTI-PAGE PRINT-READY EDITION`,
     '',
     'CONTENTS OF THIS KIT:',
     `1. ${cleanTitle}_Pattern_Booklet.pdf  — Printable cover, DMC key & chart sheets`,
     `2. ${cleanTitle}_Floss_Usage.csv      — Spreadsheet shopping & bobbin inventory`,
     `3. grid_tiles/                        — High-res cropped PNG chart sheets for offline tablets/phones`,
     '',
-    `Unlock individual sheets (${formatUsd(PER_SHEET_PRICE_USD, true)}/sheet) or full bundle (${formatUsd(BUNDLE_PRICE_USD)}) at:`,
-    KOFI_PROFILE_URL,
+    'Support & Membership on Ko-fi:',
+    KOFI_MEMBERSHIP_URL,
     '============================================================',
   ]
     .filter((line) => line !== null)

@@ -18,7 +18,7 @@ export interface SharePatternModalProps {
   onClose: () => void;
   pattern: PatternData;
   language: 'en' | 'fil';
-  isPro: boolean;
+  isPro?: boolean;
 }
 
 type CardFormat = 'pinterest' | 'square' | 'story' | 'landscape';

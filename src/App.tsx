@@ -2,13 +2,9 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Download,
   Sparkles,
-  ShieldCheck,
   Printer,
   Heart,
-  Layers,
-  FileCheck,
   CheckCircle2,
-  Lock,
   ArrowRight,
   Share2,
   Image as ImageIcon,
@@ -25,7 +21,6 @@ import { StitchViewer } from './components/StitchViewer';
 import { StitchProgressTracker } from './components/StitchProgressTracker';
 import { FlossLegendTable } from './components/FlossLegendTable';
 import { PageOverviewMap } from './components/PageOverviewMap';
-import { CheckoutModal } from './components/CheckoutModal';
 import { PrintPreviewModal } from './components/PrintPreviewModal';
 import { CodeViewerModal } from './components/CodeViewerModal';
 import { FabricCalculator } from './components/FabricCalculator';
@@ -34,23 +29,12 @@ import { ThreadDistributionChart } from './components/ThreadDistributionChart';
 import { ShareProgressModal } from './components/ShareProgressModal';
 import { PatternImageExportModal } from './components/PatternImageExportModal';
 import { EstimatedHourlyStitchesCard } from './components/EstimatedHourlyStitchesCard';
-import { CreatorPanelModal } from './components/CreatorPanelModal';
 import { TEMPLATES } from './data/dmcPalette';
 import { processImageToPattern, calculateFabricSpecs } from './utils/colorMatcher';
 import { generatePatternPdf, generateStitchersKitZip } from './utils/pdfGenerator';
 import { loadAnnotations } from './utils/annotationStorage';
 import { loadTimerData, saveTimerData } from './utils/timerStorage';
-import {
-  KOFI_PROFILE_URL,
-  STANDARD_BOOKLET_SHEETS,
-  BUNDLE_PRICE_USD,
-  PER_SHEET_PRICE_USD,
-  PRO_STORAGE_KEY,
-  UNLOCKED_SHEETS_STORAGE_KEY,
-  KOFI_REF_STORAGE_KEY,
-  formatUsd,
-} from './utils/pricing';
-import { apiUrl } from './utils/api';
+import { KOFI_MEMBERSHIP_URL, KOFI_PROFILE_URL } from './utils/pricing';
 import {
   PatternData,
   UploadedItem,
@@ -64,31 +48,9 @@ export default function App() {
   const [language, setLanguage] = useState<'fil' | 'en'>('fil');
   const [activeSection, setActiveSection] = useState<string>('generator');
 
-  // PRO & Per-Sheet Licensing State (Persistent, USD via Ko-fi)
-  const [isPro, setIsPro] = useState<boolean>(() => {
-    try {
-      const stored = localStorage.getItem(PRO_STORAGE_KEY);
-      return stored === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [unlockedSheets, setUnlockedSheets] = useState<number[]>(() => {
-    try {
-      const raw = localStorage.getItem(UNLOCKED_SHEETS_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.filter((n) => typeof n === 'number') : [];
-    } catch {
-      return [];
-    }
-  });
-  const [showCheckout, setShowCheckout] = useState<boolean>(false);
-  const [checkoutInitialSheet, setCheckoutInitialSheet] = useState<number | null>(null);
   const [showPrintPreview, setShowPrintPreview] = useState<boolean>(false);
   const [printPreviewInitialSheet, setPrintPreviewInitialSheet] = useState<number | null>(null);
   const [showCodeBox, setShowCodeBox] = useState<boolean>(false);
-  const [showCreatorPanel, setShowCreatorPanel] = useState<boolean>(false);
 
   // Design selection state
   const [uploadOption, setUploadOption] = useState<'upload' | 'template'>('template');
@@ -668,82 +630,10 @@ export default function App() {
     });
   };
 
-  const handleUnlockPro = (refNumber: string) => {
-    setIsPro(true);
-    const allNine = Array.from({ length: STANDARD_BOOKLET_SHEETS }, (_, i) => i + 1);
-    setUnlockedSheets((prev) => Array.from(new Set([...prev, ...allNine])).sort((a, b) => a - b));
-    setCheckoutInitialSheet(null);
-    try {
-      localStorage.setItem(PRO_STORAGE_KEY, 'true');
-      localStorage.setItem(UNLOCKED_SHEETS_STORAGE_KEY, JSON.stringify(allNine));
-      localStorage.setItem(KOFI_REF_STORAGE_KEY, refNumber);
-    } catch {
-      // Storage fallback
-    }
-  };
-
-  const handleUnlockSheets = (sheets: number[], refNumber: string) => {
-    setUnlockedSheets((prev) => {
-      const merged = Array.from(new Set([...prev, ...sheets])).sort((a, b) => a - b);
-      const totalPatternSheets = pattern
-        ? Math.ceil(pattern.width / 50) * Math.ceil(pattern.height / 70)
-        : STANDARD_BOOKLET_SHEETS;
-      const reachedFullBundle = merged.length >= Math.max(STANDARD_BOOKLET_SHEETS, totalPatternSheets);
-      if (reachedFullBundle) {
-        setIsPro(true);
-      }
-      try {
-        localStorage.setItem(UNLOCKED_SHEETS_STORAGE_KEY, JSON.stringify(merged));
-        localStorage.setItem(KOFI_REF_STORAGE_KEY, refNumber);
-        if (reachedFullBundle) {
-          localStorage.setItem(PRO_STORAGE_KEY, 'true');
-        }
-      } catch {
-        // Storage fallback
-      }
-      return merged;
-    });
-    setCheckoutInitialSheet(null);
-  };
-
-  const handleOpenCheckout = (sheetNumber: number | null = null) => {
-    setCheckoutInitialSheet(sheetNumber);
-    setShowCheckout(true);
-  };
-
   const handleOpenPrintPreview = (sheetNumber?: number) => {
     setPrintPreviewInitialSheet(sheetNumber ?? null);
     setShowPrintPreview(true);
   };
-
-  // Auto-verify & unlock when redirected back from Ko-fi with ?kofi_code= or ?kofi_tx=
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const codeParam = params.get('kofi_code') || params.get('kofi_tx');
-    if (!codeParam || !codeParam.trim()) return;
-
-    fetch(apiUrl('/api/kofi/verify-code'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: codeParam.trim() }),
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data || !data.valid) return;
-        const verifiedCode = data.unlockCode || codeParam.trim();
-        if (data.unlockAll) {
-          handleUnlockPro(verifiedCode);
-        } else if (Array.isArray(data.sheets) && data.sheets.length > 0) {
-          handleUnlockSheets(data.sheets, verifiedCode);
-        }
-        const cleanUrl = `${window.location.pathname}${window.location.hash}`;
-        window.history.replaceState({}, document.title, cleanUrl);
-      })
-      .catch(() => {
-        // Ignore network errors on auto-check
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const handleNavClick = (section: string) => {
     setActiveSection(section);
@@ -848,7 +738,7 @@ export default function App() {
     }
   };
 
-  const handleDownloadPdf = async (proDownload: boolean) => {
+  const handleDownloadPdf = async () => {
     if (!pattern) return;
     setIsDownloadingPdf(true);
 
@@ -860,8 +750,7 @@ export default function App() {
       };
 
       const blob = await generatePatternPdf(patternWithAnnotations, {
-        isPro: proDownload,
-        unlockedSheets,
+        isPro: true,
         language,
       });
 
@@ -869,11 +758,7 @@ export default function App() {
       const a = document.createElement('a');
       a.href = url;
       const cleanTitle = (pattern.coupleNames || pattern.title).replace(/[^a-zA-Z0-9]/g, '_');
-      a.download = proDownload
-        ? `${cleanTitle}_PRO_Wedding_Masterpiece_Booklet.pdf`
-        : unlockedSheets.length > 0
-        ? `${cleanTitle}_Unlocked_Sheets_Booklet.pdf`
-        : `${cleanTitle}_Sample_Preview_Chart.pdf`;
+      a.download = `${cleanTitle}_Wedding_Masterpiece_Booklet.pdf`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -896,8 +781,7 @@ export default function App() {
       };
 
       const zipBlob = await generateStitchersKitZip(patternWithAnnotations, {
-        isPro,
-        unlockedSheets,
+        isPro: true,
         language,
         onProgress: (stage, pct) => {
           setKitZipStatus(`${pct}% · ${stage}`);
@@ -1044,9 +928,6 @@ export default function App() {
     <div className="min-h-screen bg-linen flex flex-col font-sans">
       {/* 3-Zone Header Contract */}
       <Header
-        isPro={isPro}
-        unlockedSheetsCount={unlockedSheets.length}
-        onOpenCheckout={() => handleOpenCheckout(null)}
         onOpenCodeBox={() => setShowCodeBox(true)}
         language={language}
         setLanguage={setLanguage}
@@ -1095,24 +976,20 @@ export default function App() {
                     <ArrowRight className="w-4 h-4 text-[#E6C687]" />
                   </button>
 
-                  {!isPro ? (
-                    <button
-                      onClick={() => handleOpenCheckout(null)}
-                      className="py-3 px-5 rounded-xl text-xs font-semibold text-[#2C2523] bg-[#FAF7F2] hover:bg-[#F0ECE1] border border-[#D7CBB9] transition-all flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-[#B88E3C]" />
-                      <span>
-                        {language === 'fil'
-                          ? `Unlock Ko-fi (${formatUsd(PER_SHEET_PRICE_USD, true)}/sh · ${formatUsd(BUNDLE_PRICE_USD)} All)`
-                          : `Unlock via Ko-fi (${formatUsd(PER_SHEET_PRICE_USD, true)}/sh · ${formatUsd(BUNDLE_PRICE_USD)} All)`}
-                      </span>
-                    </button>
-                  ) : (
-                    <div className="flex items-center gap-1.5 py-2.5 px-4 rounded-xl text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200">
-                      <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                      <span>{language === 'fil' ? 'All 9 Sheets & PRO Active' : 'Commercial License Active'}</span>
-                    </div>
-                  )}
+                  <a
+                    href={KOFI_MEMBERSHIP_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-3 px-5 rounded-xl text-xs font-semibold text-white bg-[#FF5E5B] hover:bg-[#E54D4A] shadow-sm transition-all flex items-center gap-1.5"
+                  >
+                    <Heart className="w-3.5 h-3.5 fill-white/25" />
+                    <span>
+                      {language === 'fil'
+                        ? 'Sumali sa Ko-fi Membership'
+                        : 'Join Ko-fi Membership'}
+                    </span>
+                    <ExternalLink className="w-3.5 h-3.5 opacity-85" />
+                  </a>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-[#7A6E65] pt-2">
@@ -1120,7 +997,7 @@ export default function App() {
                   <span aria-hidden="true">·</span>
                   <span>14 / 16 / 18 Count Aida</span>
                   <span aria-hidden="true">·</span>
-                  <span>Sheets 1–9 · Ko-fi USD</span>
+                  <span>Sheets 1–9 · Ko-fi Membership</span>
                 </div>
               </div>
             </div>
@@ -1253,59 +1130,22 @@ export default function App() {
 
                 {/* Download CTA cluster */}
                 <div className="flex flex-wrap items-stretch sm:items-center gap-2.5">
-                  {isPro ? (
-                    <button
-                      onClick={() => handleDownloadPdf(true)}
-                      disabled={isDownloadingPdf}
-                      className="py-3 px-5 rounded-xl font-serif text-sm font-bold text-white bg-[#2C2523] hover:bg-[#433936] active:scale-[0.99] shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75"
-                    >
-                      {isDownloadingPdf ? (
-                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      ) : (
-                        <Download className="w-4 h-4 text-[#E6C687]" />
-                      )}
-                      <span>
-                        {language === 'fil'
-                          ? 'I-download ang Buong PDF (Sheets 1–9+)'
-                          : 'Download Full PDF Booklet'}
-                      </span>
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => handleDownloadPdf(false)}
-                        disabled={isDownloadingPdf}
-                        className="py-2.5 px-4 rounded-xl text-xs font-semibold text-[#2C2523] bg-[#FAF7F2] hover:bg-[#F0ECE1] border border-[#D7CBB9] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75"
-                      >
-                        {isDownloadingPdf ? (
-                          <div className="w-3.5 h-3.5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
-                        ) : (
-                          <Download className="w-3.5 h-3.5 text-[#5F554F]" />
-                        )}
-                        <span>
-                          {unlockedSheets.length > 0
-                            ? language === 'fil'
-                              ? `Download PDF (${unlockedSheets.length} Unlocked)`
-                              : `Download PDF (${unlockedSheets.length} Unlocked)`
-                            : language === 'fil'
-                            ? 'Download Sample PDF'
-                            : 'Download Sample PDF'}
-                        </span>
-                      </button>
-
-                      <button
-                        onClick={() => handleOpenCheckout(null)}
-                        className="py-2.5 px-4 rounded-xl font-serif text-xs font-bold text-white bg-[#2C2523] hover:bg-[#433936] shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-[#E6C687]" />
-                        <span>
-                          {language === 'fil'
-                            ? `Unlock (${formatUsd(PER_SHEET_PRICE_USD, true)}/sh · ${formatUsd(BUNDLE_PRICE_USD)})`
-                            : `Unlock (${formatUsd(PER_SHEET_PRICE_USD, true)}/sh · ${formatUsd(BUNDLE_PRICE_USD)})`}
-                        </span>
-                      </button>
-                    </>
-                  )}
+                  <button
+                    onClick={() => handleDownloadPdf()}
+                    disabled={isDownloadingPdf}
+                    className="py-3 px-5 rounded-xl font-serif text-sm font-bold text-white bg-[#2C2523] hover:bg-[#433936] active:scale-[0.99] shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75"
+                  >
+                    {isDownloadingPdf ? (
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      <Download className="w-4 h-4 text-[#E6C687]" />
+                    )}
+                    <span>
+                      {language === 'fil'
+                        ? 'I-download ang Buong PDF (Sheets 1–9+)'
+                        : 'Download Full PDF Booklet'}
+                    </span>
+                  </button>
 
                   {/* Offline Stitcher's Kit (.ZIP) Button */}
                   <button
@@ -1359,34 +1199,7 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Free Tier / Per-Sheet Notice if not full PRO */}
-              {!isPro && (
-                <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-amber-950">
-                  <div className="space-y-0.5">
-                    <span className="font-bold">
-                      💡{' '}
-                      {unlockedSheets.length > 0
-                        ? language === 'fil'
-                          ? `Na-unlock na Sheets: ${unlockedSheets.join(', ')}`
-                          : `Unlocked Sheets: ${unlockedSheets.join(', ')}`
-                        : language === 'fil'
-                        ? 'Paalala ukol sa Free Preview:'
-                        : 'Free Tier Preview Mode:'}
-                    </span>
-                    <p className="text-amber-900/90">
-                      {language === 'fil'
-                        ? `Maaaring mag-unlock per sheet sa halagang ${formatUsd(PER_SHEET_PRICE_USD, true)} USD (${formatUsd(BUNDLE_PRICE_USD)} ÷ 9 sheets) o ${formatUsd(BUNDLE_PRICE_USD)} USD minsanan para sa lahat ng Sheets 1–9 sa Ko-fi.`
-                        : `Unlock individual sheets for ${formatUsd(PER_SHEET_PRICE_USD, true)} USD each (${formatUsd(BUNDLE_PRICE_USD)} ÷ 9 sheets) or unlock all Sheets 1–9 one-time for ${formatUsd(BUNDLE_PRICE_USD)} USD via Ko-fi.`}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => handleOpenCheckout(null)}
-                    className="px-3.5 py-1.5 rounded-lg bg-amber-900 text-white font-medium hover:bg-amber-800 shrink-0 text-xs cursor-pointer"
-                  >
-                    {language === 'fil' ? 'I-unlock via Ko-fi' : 'Unlock via Ko-fi'}
-                  </button>
-                </div>
-              )}
+              {/* Membership Banner */}
 
               {/* Quick specs grid */}
               {fabricSpecs && (
@@ -1669,10 +1482,6 @@ export default function App() {
               <div className="lg:col-span-5">
                 <PageOverviewMap
                   pattern={pattern}
-                  isPro={isPro}
-                  unlockedSheets={unlockedSheets}
-                  onOpenCheckout={() => handleOpenCheckout(null)}
-                  onUnlockSheet={(sheetNum) => handleOpenCheckout(sheetNum)}
                   onOpenPrintPreview={(sheetNum) => handleOpenPrintPreview(sheetNum)}
                   language={language}
                 />
@@ -1704,152 +1513,67 @@ export default function App() {
           />
         </div>
 
-        {/* Commercial Licensing & FAQ Section */}
+        {/* Ko-fi Membership Section */}
         <div id="licensing" className="bg-white rounded-2xl border border-[#E8E1D5] shadow-xs p-8 space-y-6">
-          <div className="max-w-2xl">
-            <div className="text-xs font-semibold text-[#8C7A6B] uppercase tracking-wider mb-1">
-              {language === 'fil' ? '💎 Commercial Licensing & Pagpepresyo' : '💎 Commercial Licensing & Pricing'}
-            </div>
-            <h3 className="font-serif text-3xl font-bold text-[#2C2523]">
-              {language === 'fil' ? 'Binuo para sa mga Artisano, Crafters, at Tindahan' : 'Crafted for Artisans, Keepsake Makers & Commercial Sellers'}
-            </h3>
-            <p className="text-xs sm:text-sm text-[#5F554F] mt-1.5">
-              {language === 'fil'
-                ? 'Mag-stitch para sa sarili o ibenta ang inyong mga natapos na wedding tapestries sa mga kasalan at bazaars nang may buong commercial rights.'
-                : 'Stitch for personal heirlooms or sell physical completed tapestries and digital patterns with zero royalties.'}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-            {/* Free Tier */}
-            <div className="border border-[#E8E1D5] rounded-xl p-6 bg-[#FAF7F2] space-y-4 flex flex-col justify-between">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-serif text-xl font-bold text-[#2C2523]">
-                    {language === 'fil' ? 'Libreng Bersyon (Free Tier)' : 'Free Tier Preview'}
-                  </h4>
-                  <span className="font-mono text-xs font-bold text-[#7A6E65]">$0 USD</span>
-                </div>
-                <p className="text-xs text-[#7A6E65]">
-                  {language === 'fil'
-                    ? 'Magandang simula para subukan ang kulay at tingnan ang 1-page sample preview ng pattern.'
-                    : 'Ideal for testing photo conversion, previewing thread palette, and sampling 1 page of the grid.'}
-                </p>
-                <div className="space-y-2 text-xs text-[#5F554F] pt-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-emerald-700">✓</span>
-                    <span>Interactive Real Stitch & Symbol Viewer</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-emerald-700">✓</span>
-                    <span>Fabric Sizing & DMC Thread Counter</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-emerald-700">✓</span>
-                    <span>Sheet 1 Sample Preview PDF & PNG Tile</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-[#A89C92]">
-                    <span>✕</span>
-                    <span>Watermark-Free Sheets 1–9 & Stitcher Kit ZIP</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-[#A89C92]">
-                    <span>✕</span>
-                    <span>Commercial Selling License</span>
-                  </div>
-                </div>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl space-y-2">
+              <div className="text-xs font-semibold text-[#8C7A6B] uppercase tracking-wider">
+                {language === 'fil' ? '💎 Ko-fi Membership & Commercial Access' : '💎 Ko-fi Membership & Commercial Access'}
               </div>
-
-              <div className="pt-4 border-t border-[#E8E1D5]">
-                <div className="text-xs text-[#8C8077] italic">
-                  {language === 'fil' ? 'Kasalukuyang kasama bilang libreng preview' : 'Included by default as free preview'}
+              <h3 className="font-serif text-3xl font-bold text-[#2C2523]">
+                {language === 'fil'
+                  ? 'Direktang Membership sa Ko-fi — Walang Komplikadong Codes'
+                  : 'Simple Ko-fi Membership — No Complicated Unlock Codes'}
+              </h3>
+              <p className="text-xs sm:text-sm text-[#5F554F]">
+                {language === 'fil'
+                  ? 'Kumpleto na ang 9-sheet PDF booklet, Stitcher’s Kit (.ZIP), at 300 DPI print layout. Magbayad o sumali direkta sa aming Ko-fi Membership para sa access, updates, at commercial pattern privileges.'
+                  : 'Full 9-sheet PDF booklets, Stitcher’s Kit (.ZIP), and 300 DPI print layouts ready out of the box. Join directly via our Ko-fi Membership for member access, updates, and commercial privileges.'}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#2C2523] pt-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-emerald-700 font-bold">✓</span>
+                  <span>{language === 'fil' ? 'Kumpletong Sheets 1–9 PDF Booklet' : 'Complete Sheets 1–9 PDF Booklet'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-emerald-700 font-bold">✓</span>
+                  <span>{language === 'fil' ? "Offline Stitcher's Kit (.ZIP)" : "Offline Stitcher's Kit (.ZIP)"}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-emerald-700 font-bold">✓</span>
+                  <span>{language === 'fil' ? '100% Watermark-Free & 300 DPI' : '100% Watermark-Free & 300 DPI'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-emerald-700 font-bold">✓</span>
+                  <span>{language === 'fil' ? 'Direktang Ko-fi Membership Tiers' : 'Direct Ko-fi Membership Tiers'}</span>
                 </div>
               </div>
             </div>
 
-            {/* Per-Sheet or Full 9-Sheet Bundle (Ko-fi USD) */}
-            <div className="border-2 border-[#2C2523] rounded-xl p-6 bg-white space-y-4 shadow-sm flex flex-col justify-between relative">
-              <div className="absolute -top-3 right-6 bg-[#2C2523] text-[#E6C687] text-[11px] font-bold px-3 py-0.5 rounded-full shadow-xs uppercase tracking-wider">
-                {language === 'fil' ? 'Per Sheet o Minsanan' : 'Per Sheet or All-In'}
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="font-serif text-xl font-bold text-[#2C2523]">
-                    {language === 'fil' ? 'Ko-fi Commercial & 9-Sheet Unlock' : 'Ko-fi 9-Sheet & Commercial Bundle'}
-                  </h4>
-                  <div className="text-right">
-                    <span className="font-mono text-xl font-bold text-[#2C2523] block">
-                      {formatUsd(BUNDLE_PRICE_USD, true)} USD
-                    </span>
-                    <span className="font-mono text-[11px] font-semibold text-[#8C6B1B]">
-                      {formatUsd(PER_SHEET_PRICE_USD, true)}/sheet · ~₱1,299 equiv.
-                    </span>
-                  </div>
+            <div className="border-2 border-[#2C2523] rounded-xl p-6 bg-[#FAF7F2] space-y-4 sm:min-w-[300px]">
+              <div className="space-y-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#B88E3C]">
+                  {language === 'fil' ? 'Opisyal na Membership Page' : 'Official Membership Page'}
+                </span>
+                <div className="font-serif text-xl font-bold text-[#2C2523]">
+                  ko-fi.com/handlevaultofficial
                 </div>
                 <p className="text-xs text-[#7A6E65]">
                   {language === 'fil'
-                    ? `Bayad sa USD sa Ko-fi: ${formatUsd(PER_SHEET_PRICE_USD, true)} bawat sheet (Sheets 1–9) o ${formatUsd(BUNDLE_PRICE_USD)} USD minsanan para sa buong Stitcher Kit at commercial rights.`
-                    : `Pay in USD on Ko-fi: ${formatUsd(PER_SHEET_PRICE_USD, true)} per individual sheet (Sheets 1–9) or ${formatUsd(BUNDLE_PRICE_USD)} USD one-time for the complete booklet, ZIP kit, and commercial license.`}
+                    ? 'Piliin ang iyong membership tier direkta sa Ko-fi—walang kailangang i-enter na code.'
+                    : 'Choose your membership tier directly on Ko-fi—no unlock codes needed.'}
                 </p>
-                <div className="space-y-2 text-xs text-[#2C2523] pt-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-emerald-700 font-bold">✓</span>
-                    <span>
-                      {language === 'fil'
-                        ? `Per-Sheet Unlock (${formatUsd(PER_SHEET_PRICE_USD, true)} USD/sheet para sa Sheets 1–9)`
-                        : `Flexible Per-Sheet Unlock (${formatUsd(PER_SHEET_PRICE_USD, true)} USD/sheet across Sheets 1–9)`}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-emerald-700 font-bold">✓</span>
-                    <span>
-                      {language === 'fil'
-                        ? `O Unlock All Sheets Minsanan (${formatUsd(BUNDLE_PRICE_USD)} USD Lifetime)`
-                        : `Or One-Time Unlock All Sheets Bundle (${formatUsd(BUNDLE_PRICE_USD)} USD Lifetime)`}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-emerald-700 font-bold">✓</span>
-                    <span>{language === 'fil' ? "Offline Stitcher's Kit (.ZIP): PDF + Floss CSV + HD PNG Tiles" : "Offline Stitcher's Kit (.ZIP): PDF + Floss CSV + HD PNG Tiles"}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-emerald-700 font-bold">✓</span>
-                    <span>{language === 'fil' ? '100% Watermark-Free & 300 DPI Print-Ready' : '100% Watermark-Free & Commercial Selling License'}</span>
-                  </div>
-                </div>
               </div>
-
-              <div className="pt-4 border-t border-[#F0ECE1] space-y-2">
-                {isPro ? (
-                  <div className="w-full py-2.5 px-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold text-center flex items-center justify-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                    <span>{language === 'fil' ? 'Aktibo na ang Buong PRO License' : 'Your Full PRO License is Active'}</span>
-                  </div>
-                ) : (
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <button
-                      onClick={() => handleOpenCheckout(null)}
-                      className="flex-1 py-2.5 px-4 rounded-lg bg-[#2C2523] hover:bg-[#433936] text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-[#E6C687]" />
-                      <span>
-                        {language === 'fil'
-                          ? `I-unlock (${formatUsd(PER_SHEET_PRICE_USD, true)}/sh · ${formatUsd(BUNDLE_PRICE_USD, true)})`
-                          : `Unlock (${formatUsd(PER_SHEET_PRICE_USD, true)}/sh · ${formatUsd(BUNDLE_PRICE_USD, true)})`}
-                      </span>
-                    </button>
-                    <a
-                      href={KOFI_PROFILE_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="py-2.5 px-4 rounded-lg bg-[#FF5E5B] hover:bg-[#E54D4A] text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5"
-                    >
-                      <span>Ko-fi</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                )}
-              </div>
+              <a
+                href={KOFI_MEMBERSHIP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3 px-4 rounded-lg bg-[#FF5E5B] hover:bg-[#E54D4A] text-white text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2"
+              >
+                <Heart className="w-4 h-4 fill-white/25" />
+                <span>{language === 'fil' ? 'Pumunta sa Ko-fi Membership' : 'Join Ko-fi Membership'}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             </div>
           </div>
         </div>
@@ -1870,48 +1594,20 @@ export default function App() {
             <span>Sheets 1–9 Tiling Standard</span>
             <span>·</span>
             <a
-              href={KOFI_PROFILE_URL}
+              href={KOFI_MEMBERSHIP_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[#2C2523] underline underline-offset-2 font-medium"
             >
-              Ko-fi USD (ko-fi.com/handlevaultofficial)
+              Ko-fi Membership ({KOFI_PROFILE_URL.replace('https://', '')})
             </a>
           </div>
 
-          <div className="flex items-center gap-3 text-[#8C8077]">
-            <span>© {new Date().getFullYear()} Sovereign Needlework Studio.</span>
-            <span>·</span>
-            <button
-              type="button"
-              onClick={() => setShowCreatorPanel(true)}
-              className="inline-flex items-center gap-1 hover:text-[#2C2523] underline underline-offset-2 font-medium cursor-pointer"
-            >
-              <Lock className="w-3 h-3" />
-              <span>{language === 'fil' ? 'Creator Portal' : 'Creator Portal'}</span>
-            </button>
+          <div className="text-[#8C8077]">
+            © {new Date().getFullYear()} Sovereign Needlework Studio.
           </div>
         </div>
       </footer>
-
-      {/* Ko-fi USD Checkout Modal */}
-      <CheckoutModal
-        isOpen={showCheckout}
-        onClose={() => {
-          setShowCheckout(false);
-          setCheckoutInitialSheet(null);
-        }}
-        onUnlockPro={handleUnlockPro}
-        onUnlockSheets={handleUnlockSheets}
-        unlockedSheets={unlockedSheets}
-        initialSheet={checkoutInitialSheet}
-        totalSheets={
-          pattern
-            ? Math.ceil(pattern.width / 50) * Math.ceil(pattern.height / 70)
-            : STANDARD_BOOKLET_SHEETS
-        }
-        language={language}
-      />
 
       {/* Interactive Multi-Page Print Preview Modal (Sheets 1–9+) */}
       {pattern && (
@@ -1922,16 +1618,9 @@ export default function App() {
             setPrintPreviewInitialSheet(null);
           }}
           pattern={pattern}
-          isPro={isPro}
-          unlockedSheets={unlockedSheets}
           initialSheet={printPreviewInitialSheet}
           language={language}
-          onDownloadPdf={() => handleDownloadPdf(isPro)}
-          onOpenCheckout={() => handleOpenCheckout(null)}
-          onUnlockSheet={(sheetNum) => {
-            setShowPrintPreview(false);
-            handleOpenCheckout(sheetNum);
-          }}
+          onDownloadPdf={() => handleDownloadPdf()}
         />
       )}
 
@@ -1964,13 +1653,6 @@ export default function App() {
           language={language}
         />
       )}
-
-      {/* Seller / Creator Portal (Manual Code Generator & Orders) */}
-      <CreatorPanelModal
-        isOpen={showCreatorPanel}
-        onClose={() => setShowCreatorPanel(false)}
-        language={language}
-      />
 
       {/* Auto-Save Progress Toast Notification */}
       {saveToast && (

@@ -48,7 +48,7 @@ interface SavedDesignsGalleryProps {
   onLoadPattern: (pattern: PatternData) => void;
   onDeletePattern: (id: string) => void;
   onOpenShareModal?: (pattern: PatternData) => void;
-  isPro: boolean;
+  isPro?: boolean;
   language: 'en' | 'fil';
 }
 
@@ -57,7 +57,7 @@ export const SavedDesignsGallery: React.FC<SavedDesignsGalleryProps> = ({
   onLoadPattern,
   onDeletePattern,
   onOpenShareModal,
-  isPro,
+  isPro = true,
   language,
 }) => {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -116,9 +116,7 @@ export const SavedDesignsGallery: React.FC<SavedDesignsGalleryProps> = ({
       const a = document.createElement('a');
       a.href = url;
       const cleanTitle = (entry.coupleNames || entry.title).replace(/[^a-zA-Z0-9]/g, '_');
-      a.download = isPro
-        ? `${cleanTitle}_PRO_Wedding_Pattern.pdf`
-        : `${cleanTitle}_Sample_Preview.pdf`;
+      a.download = `${cleanTitle}_Wedding_Pattern.pdf`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {

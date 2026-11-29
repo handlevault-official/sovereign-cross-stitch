@@ -8,7 +8,26 @@ export default defineConfig(() => {
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
+      },
+    },
+    build: {
+      chunkSizeWarningLimit: 1000,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules[\\/](react|react-dom|motion|lucide-react)/,
+              },
+              {
+                name: 'vendor-charts-export',
+                test: /node_modules[\\/](d3|recharts|jspdf|jszip|html2canvas|omggif|canvas-confetti)/,
+              },
+            ],
+          },
+        },
       },
     },
     server: {

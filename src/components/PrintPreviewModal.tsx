@@ -10,7 +10,6 @@ import {
   FileText,
   Layers,
   Sparkles,
-  Lock,
   ZoomIn,
   ZoomOut,
   RotateCcw,
@@ -27,23 +26,14 @@ import { PatternData } from '../types';
 import { calculateFabricSpecs } from '../utils/colorMatcher';
 import { loadAnnotations } from '../utils/annotationStorage';
 import { calculateBackstitchStats } from '../utils/outlineDetector';
-import {
-  BUNDLE_PRICE_USD,
-  PER_SHEET_PRICE_USD,
-  formatUsd,
-} from '../utils/pricing';
 
 export interface PrintPreviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   pattern: PatternData;
-  isPro: boolean;
-  unlockedSheets?: number[];
   initialSheet?: number | null;
   language: 'en' | 'fil';
   onDownloadPdf: () => void;
-  onOpenCheckout?: () => void;
-  onUnlockSheet?: (sheetNumber: number) => void;
 }
 
 type PaperSize = 'a4' | 'letter';
@@ -53,13 +43,9 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   isOpen,
   onClose,
   pattern,
-  isPro,
-  unlockedSheets = [],
   initialSheet = null,
   language,
   onDownloadPdf,
-  onOpenCheckout,
-  onUnlockSheet,
 }) => {
   // Navigation & Page State
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -67,7 +53,6 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   const [colorMode, setColorMode] = useState<PrintColorMode>('color');
   const [showGuides, setShowGuides] = useState<boolean>(true);
   const [zoomLevel, setZoomLevel] = useState<number>(1); // 1 = 100%, 0.8 = fit, 1.25 = zoom in
-  const unlockedSet = new Set<number>(unlockedSheets);
 
   const printAreaRef = useRef<HTMLDivElement>(null);
 
@@ -188,11 +173,6 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               <span className="text-[11px] font-mono font-bold px-2 py-0.5 bg-[#EFE9DF] text-[#6E6359] rounded-md border border-[#D7CBB9]">
                 {paperDimensionsLabel}
               </span>
-              {!isPro && (
-                <span className="text-[10px] font-bold px-2 py-0.5 bg-amber-100 text-amber-800 rounded-md border border-amber-200">
-                  {language === 'fil' ? 'Free Preview Mode' : 'Free Preview Mode'}
-                </span>
-              )}
             </div>
             <p className="text-[11px] text-[#7A6E65] hidden sm:block">
               {language === 'fil'
@@ -441,7 +421,6 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               const eX = Math.min(pattern.width, (c + 1) * tileW);
               const sY = r * tileH + 1;
               const eY = Math.min(pattern.height, (r + 1) * tileH);
-              const isUnlocked = isPro || unlockedSet.has(sheetNum);
 
               return (
                 <button
@@ -463,11 +442,6 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                       <div className="bg-[#EFE9DF]" />
                     </div>
                     <div className="w-full h-0.5 bg-[#8C8077]/40" />
-                    {!isUnlocked && (
-                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                        <Lock className="w-3 h-3 text-amber-300" />
-                      </div>
-                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
@@ -733,21 +707,15 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                       </div>
                     </div>
 
-                    {/* License Badge / Watermark Footer */}
+                    {/* License Badge / Footer */}
                     <div className="text-center pt-2 border-t border-[#E8E1D5] space-y-1">
                       <div className="font-serif italic text-[11px] text-[#5F554F]">
-                        {isPro ? (
-                          <span className="text-[#8C6B1B] font-semibold flex items-center justify-center gap-1">
-                            <span>★</span>
-                            <span>
-                              Sovereign Heirloom Commercial License Active · Unlimited Reproduction & Sales Permitted
-                            </span>
+                        <span className="text-[#8C6B1B] font-semibold flex items-center justify-center gap-1">
+                          <span>★</span>
+                          <span>
+                            Sovereign Heirloom Commercial & Member Edition · Unlimited Reproduction Permitted
                           </span>
-                        ) : (
-                          <span className="text-amber-800 font-semibold">
-                            ⚠ Free Preview · Unlock per sheet ({formatUsd(PER_SHEET_PRICE_USD, true)}) or all ({formatUsd(BUNDLE_PRICE_USD)}) on Ko-fi
-                          </span>
-                        )}
+                        </span>
                       </div>
                       <div className="font-mono text-[10px] text-[#8C8077]">
                         Page 1 of {totalPages} · SOVEREIGN HEIRLOOM COLLECTION
@@ -1287,32 +1255,6 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                         </div>
                       </div>
                     </div>
-
-                    {/* Watermark for Free / Locked Sheet */}
-                    {!isPro && !unlockedSet.has(chartSheetIndex) && (
-                      <div className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
-                        <div className="rotate-[-24deg] text-center p-6 bg-white/90 border-2 border-dashed border-red-400 rounded-xl shadow-lg pointer-events-auto">
-                          <div className="font-serif font-bold text-2xl text-red-600 tracking-wider">
-                            SAMPLE PREVIEW ONLY
-                          </div>
-                          <div className="text-xs font-medium text-red-800 mt-1">
-                            Unlock Sheet {chartSheetIndex} ({formatUsd(PER_SHEET_PRICE_USD, true)} USD) or All {totalChartPages} Sheets ({formatUsd(BUNDLE_PRICE_USD)} USD) via Ko-fi
-                          </div>
-                          {(onUnlockSheet || onOpenCheckout) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (onUnlockSheet) onUnlockSheet(chartSheetIndex);
-                                else onOpenCheckout?.();
-                              }}
-                              className="mt-3 px-4 py-1.5 rounded-lg bg-[#2C2523] hover:bg-[#433936] text-white text-xs font-semibold shadow-sm cursor-pointer"
-                            >
-                              Unlock Sheet {chartSheetIndex} ({formatUsd(PER_SHEET_PRICE_USD, true)} USD)
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
 
                     {/* Sheet Footer */}
                     <div className="border-t border-[#D7CBB9] pt-2 flex items-center justify-between text-[10px] text-[#7A6E65] font-mono">
