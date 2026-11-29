@@ -7,11 +7,14 @@
 
 Heirloom & Wedding Cross-Stitch Pattern Generator built with React, TypeScript, Vite, Tailwind CSS, jsPDF, JSZip, and D3.js.
 
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Bun](https://img.shields.io/badge/Bun-000000?logo=bun&logoColor=white)
+
 [🌐 Open the App](https://handlevault-official.github.io/sovereign-cross-stitch/) · [☕ Support on Ko-fi](https://ko-fi.com/handlevaultofficial)
 
 
 </div>
-
 
 ---
 
@@ -24,13 +27,7 @@ Heirloom & Wedding Cross-Stitch Pattern Generator built with React, TypeScript, 
 - **9-Sheet Booklet Layout & Export:**
   - Automatic 50×70 stitch sheet tiling (Sheets 1–9 on standard `150×150` heirloom grids) with 10×10 bold markers, center-mark arrows, and Print Preview modal.
   - **Stitcher's Kit (.ZIP) Export:** Bundles the multi-page PDF pattern booklet, DMC Floss Usage CSV, high-resolution cropped PNG chart tiles per sheet, and manifest summary into a single offline ZIP archive.
-  - High-resolution PNG/JPG grid image export & social progress sharing card.
- 
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
-![Bun](https://img.shields.io/badge/Bun-000000?logo=bun&logoColor=white)
-
-</div>
+  - High-resolution PNG/JPG grid image export & social progress sharing card. 
 
 ---
 
