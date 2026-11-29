@@ -29,3 +29,8 @@ Heirloom & Wedding Cross-Stitch Pattern Generator built with React, TypeScript, 
 
 ---
 
+<div align="center">
+
+Made with 💖 by **HandleVault Digital**
+
+</div>
