@@ -1,6 +1,10 @@
+<div align="center">
+
+<img src="./assets/sovereign-cross-stitch.png" alt="Sovereign Cross Stitch Pattern Studio: heirloom and wedding cross-stitch pattern generator" width="700" />
+
 # Sovereign Cross Stitch Pattern Studio
 
-Heirloom & Wedding Cross-Stitch Pattern Generator built with React, TypeScript, Vite, Tailwind CSS, jsPDF, JSZip, and D3.js.
+**Heirloom & Wedding Cross-Stitch Pattern Generator built with React, TypeScript, Vite, Tailwind CSS, jsPDF, JSZip, and D3.js.**
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
@@ -8,11 +12,11 @@ Heirloom & Wedding Cross-Stitch Pattern Generator built with React, TypeScript, 
 
 [🌐 Open the App](https://handlevault-official.github.io/sovereign-cross-stitch/) · [☕ Support on Ko-fi](https://ko-fi.com/handlevaultofficial)
 
-</div
+</div>
 
 ---
 
-## Features
+## ✨ Features
 
 - **Photo-to-Pattern Quantization:** CIE76 perceptual DMC floss color matching, Floyd-Steinberg dithering, backstitch outline detection, and complexity analysis.
 - **Interactive Stitch Viewer:**
