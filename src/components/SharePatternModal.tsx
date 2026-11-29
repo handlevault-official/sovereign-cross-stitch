@@ -396,7 +396,11 @@ export const SharePatternModal: React.FC<SharePatternModalProps> = ({
     navigator.clipboard?.writeText(description).catch(() => {});
     setPinterestPinnedNotice(true);
 
-    window.open(pinterestUrl, '_blank', 'width=750,height=600,toolbar=no,menubar=no,scrollbars=yes');
+    const anchor = document.createElement('a');
+    anchor.href = pinterestUrl;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.click();
   };
 
   // Handle Download High-Res Preview Card PNG

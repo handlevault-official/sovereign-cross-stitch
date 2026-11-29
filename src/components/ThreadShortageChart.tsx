@@ -34,7 +34,7 @@ export const ThreadShortageChart: React.FC<ThreadShortageChartProps> = ({
   onUpdateSkeins,
   onBulkAdd,
   language,
-  pricePerSkein = 40,
+  pricePerSkein = 1.25,
 }) => {
   const [filterMode, setFilterMode] = useState<'all' | 'shortages' | 'sufficient'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -149,7 +149,7 @@ export const ThreadShortageChart: React.FC<ThreadShortageChartProps> = ({
       .join('\n');
 
     navigator.clipboard.writeText(
-      `🧵 DMC Floss Shopping List for "${pattern.title}"\nTotal Shortage: ${totalShortageSkeins} skeins (~₱${estimatedCost.toLocaleString()})\n\n${text}`
+      `🧵 DMC Floss Shopping List for "${pattern.title}"\nTotal Shortage: ${totalShortageSkeins} skeins (~$${estimatedCost.toFixed(2)} USD)\n\n${text}`
     );
     setCopiedList(true);
     setTimeout(() => setCopiedList(false), 2500);
@@ -306,10 +306,10 @@ export const ThreadShortageChart: React.FC<ThreadShortageChartProps> = ({
                 <span>{language === 'fil' ? 'Kailangang Bilhin' : 'Shortage Cost'}</span>
               </span>
               <div className="font-mono text-xl sm:text-2xl font-bold text-[#2C2523]">
-                ₱{estimatedCost.toLocaleString()}
+                ${estimatedCost.toFixed(2)}
               </div>
               <span className="text-[11px] text-[#7A6E65]">
-                {totalShortageSkeins} skeins × ₱{pricePerSkein}
+                {totalShortageSkeins} skeins × ${pricePerSkein.toFixed(2)} USD
               </span>
             </div>
           </div>

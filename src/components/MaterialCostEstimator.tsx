@@ -45,10 +45,10 @@ const CURRENCY_META: Record<
 const STORAGE_KEY = 'sovereign_material_cost_settings_v1';
 
 const DEFAULT_SETTINGS: MaterialCostSettings = {
-  currency: 'PHP',
-  skeinPrice: CURRENCY_META.PHP.defaultSkein,
+  currency: 'USD',
+  skeinPrice: CURRENCY_META.USD.defaultSkein,
   fabricPricingMode: 'per-sqft',
-  fabricPrice: CURRENCY_META.PHP.defaultFabricSqFt,
+  fabricPrice: CURRENCY_META.USD.defaultFabricSqFt,
   includeFramingMargin: true,
   extrasCost: 0,
 };

@@ -66,6 +66,7 @@ export const SnapshotExportModal: React.FC<SnapshotExportModalProps> = ({
   const [showDates, setShowDates] = useState<boolean>(true);
   const [showNotes, setShowNotes] = useState<boolean>(true);
   const [isGeneratingCollage, setIsGeneratingCollage] = useState<boolean>(false);
+  const [gifError, setGifError] = useState<string>('');
 
   const collageCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -97,6 +98,7 @@ export const SnapshotExportModal: React.FC<SnapshotExportModalProps> = ({
   // --- Handle Animated GIF Generation ---
   const handleExportGif = async () => {
     if (sortedSnapshots.length === 0) return;
+    setGifError('');
     setIsExportingGif(true);
     setGifExportProgress(0);
     setGifExportStatus(language === 'fil' ? 'Inihahanda ang mga frame...' : 'Preparing frames...');
@@ -194,7 +196,7 @@ export const SnapshotExportModal: React.FC<SnapshotExportModalProps> = ({
       link.click();
     } catch (err) {
       console.error('GIF Export error', err);
-      alert(language === 'fil' ? 'Nabigong lumikha ng GIF.' : 'Failed to generate animated GIF.');
+      setGifError(language === 'fil' ? 'Nabigong lumikha ng GIF.' : 'Failed to generate animated GIF.');
     } finally {
       setIsExportingGif(false);
     }
@@ -569,6 +571,12 @@ export const SnapshotExportModal: React.FC<SnapshotExportModalProps> = ({
 
         {/* Tab Content Body */}
         <div className="p-5 flex-1 overflow-y-auto space-y-5 bg-[#FAF7F2]/30">
+          {gifError && (
+            <div className="px-3.5 py-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+              {gifError}
+            </div>
+          )}
+
           {sortedSnapshots.length === 0 ? (
             <div className="text-center py-12 px-4 bg-white rounded-xl border-2 border-dashed border-[#D7CBB9] space-y-3">
               <div className="w-12 h-12 mx-auto rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">

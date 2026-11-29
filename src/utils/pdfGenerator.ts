@@ -1,13 +1,21 @@
 import { jsPDF } from 'jspdf';
+import JSZip from 'jszip';
 import { calculateFabricSpecs } from './colorMatcher';
 import { calculateBackstitchStats } from './outlineDetector';
 import { loadAnnotations } from './annotationStorage';
+import { generateFlossInventoryCsv } from './exportData';
+import { KOFI_PROFILE_URL, BUNDLE_PRICE_USD, PER_SHEET_PRICE_USD, formatUsd } from './pricing';
 import { PatternData, ProjectAnnotation } from '../types';
 
 export interface PDFExportOptions {
   isPro: boolean;
+  unlockedSheets?: number[];
   language?: 'en' | 'fil';
   pageSize?: 'a4' | 'letter';
+}
+
+export interface StitchersKitOptions extends PDFExportOptions {
+  onProgress?: (stage: string, pct: number) => void;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -20,7 +28,8 @@ function hexToRgb(hex: string): [number, number, number] {
 }
 
 export async function generatePatternPdf(pattern: PatternData, options: PDFExportOptions): Promise<Blob> {
-  const { isPro, language = 'en', pageSize = 'a4' } = options;
+  const { isPro, unlockedSheets = [], language = 'en', pageSize = 'a4' } = options;
+  const unlockedSet = new Set<number>(unlockedSheets);
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -162,17 +171,18 @@ export async function generatePatternPdf(pattern: PatternData, options: PDFExpor
   doc.setFont('times', 'italic');
   doc.setFontSize(8.5);
   doc.setTextColor(...mutedColor);
-  const footerText = isPro
-    ? '★ Sovereign Heirloom Commercial License Active · Unlimited Reproduction & Sales Permitted'
-    : '⚠ FREE PREVIEW EDITION · UPGRADE TO PRO WEDDING LICENSE (₱499) FOR UNLIMITED MULTI-PAGE PRINTABLE CHARTS';
-  doc.text(footerText, pageWidth / 2, pageHeight - margin + 2, { align: 'center' });
-
-  // If Free and not pro, we render Page 1 and a 1-page sample grid with watermark
-  // Determine chart tile slicing
-  // Standard chart page: 55 stitches wide x 75 stitches tall per page
   const tileCols = Math.ceil(pattern.width / 50);
   const tileRows = Math.ceil(pattern.height / 70);
-  const totalChartPages = isPro ? tileCols * tileRows : 1;
+  const totalPatternSheets = tileCols * tileRows;
+  const hasAnyUnlock = isPro || unlockedSet.size > 0;
+  const totalChartPages = totalPatternSheets;
+
+  const footerText = isPro
+    ? '★ Sovereign Heirloom Commercial License Active · Unlimited Reproduction & Sales Permitted'
+    : unlockedSet.size > 0
+    ? `★ Partial Sheet License Active (${unlockedSet.size} Sheet${unlockedSet.size === 1 ? '' : 's'} Unlocked) · Unlock All at ${KOFI_PROFILE_URL}`
+    : `⚠ FREE PREVIEW EDITION · UNLOCK SHEETS (${formatUsd(PER_SHEET_PRICE_USD, true)}/SHEET OR ${formatUsd(BUNDLE_PRICE_USD)} ALL-IN) AT KO-FI.COM/HANDLEVAULTOFFICIAL`;
+  doc.text(footerText, pageWidth / 2, pageHeight - margin + 2, { align: 'center' });
 
   // ==========================================
   // PAGE 2: DMC FLOSS LEGEND TABLE
@@ -947,8 +957,13 @@ export async function generatePatternPdf(pattern: PatternData, options: PDFExpor
   let pageIndex = 1;
   for (let r = 0; r < tileRows; r++) {
     for (let c = 0; c < tileCols; c++) {
-      if (!isPro && pageIndex > 1) {
-        break; // Free tier only generates 1 sample chart page
+      const sheetNumber = pageIndex;
+      const isSheetUnlocked = isPro || unlockedSet.has(sheetNumber);
+      const shouldInclude = isPro || (hasAnyUnlock ? isSheetUnlocked || sheetNumber === 1 : sheetNumber === 1);
+
+      if (!shouldInclude) {
+        pageIndex++;
+        continue;
       }
 
       doc.addPage();
@@ -1278,22 +1293,21 @@ export async function generatePatternPdf(pattern: PatternData, options: PDFExpor
         doc.text(sheetAnnList, gridOriginX + 2.5, gridOriginY + actualGridH + 9.2);
       }
 
-      // Free Tier Watermark
-      if (!isPro) {
+      // Free Tier Watermark (only drawn on sheets that are NOT unlocked)
+      if (!isPro && !unlockedSet.has(pageIndex)) {
         doc.saveGraphicsState();
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(28);
+        doc.setFontSize(26);
         doc.setTextColor(200, 50, 50);
-        // Angle watermark
         doc.text(
-          'SAMPLE PREVIEW ONLY · PRO UPGRADE REQUIRED',
+          'SAMPLE PREVIEW ONLY · UNLOCK AT KO-FI',
           pageWidth / 2,
           pageHeight / 2,
           { align: 'center', angle: 45 }
         );
-        doc.setFontSize(14);
+        doc.setFontSize(13);
         doc.text(
-          'Unlock full multi-page booklet & DMC legend for ₱499',
+          `Unlock this sheet (${formatUsd(PER_SHEET_PRICE_USD, true)}) or all (${formatUsd(BUNDLE_PRICE_USD)}) at ko-fi.com/handlevaultofficial`,
           pageWidth / 2,
           pageHeight / 2 + 12,
           { align: 'center', angle: 45 }
@@ -1318,3 +1332,341 @@ export async function generatePatternPdf(pattern: PatternData, options: PDFExpor
 
   return doc.output('blob');
 }
+
+/**
+ * Renders a single high-resolution cropped PNG tile of a 50x70 chart sheet
+ * for crisp offline reference inside the Stitcher's Kit ZIP bundle.
+ */
+async function renderChartTileToPngBlob(
+  pattern: PatternData,
+  r: number,
+  c: number,
+  tileW: number,
+  tileH: number,
+  sheetNumber: number,
+  totalSheets: number,
+  isSheetUnlocked: boolean
+): Promise<Blob> {
+  const startX = c * tileW;
+  const endX = Math.min(pattern.width, startX + tileW);
+  const startY = r * tileH;
+  const endY = Math.min(pattern.height, startY + tileH);
+  const stitchesW = endX - startX;
+  const stitchesH = endY - startY;
+
+  const cellPx = 28;
+  const headerH = 74;
+  const padLeft = 56;
+  const padRight = 28;
+  const padTop = headerH + 34;
+  const padBottom = 42;
+
+  const gridW = stitchesW * cellPx;
+  const gridH = stitchesH * cellPx;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = padLeft + gridW + padRight;
+  canvas.height = padTop + gridH + padBottom;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not initialize offscreen 2D context for Stitcher Kit tile');
+  }
+
+  // Background paper
+  ctx.fillStyle = '#FAF7F2';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Header Strip
+  ctx.fillStyle = '#2C2523';
+  ctx.fillRect(0, 0, canvas.width, headerH);
+
+  ctx.fillStyle = '#FAF7F2';
+  ctx.font = 'bold 22px Georgia, serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    `${pattern.title} — Sheet ${sheetNumber} of ${totalSheets}`,
+    24,
+    26
+  );
+
+  ctx.fillStyle = '#E6C687';
+  ctx.font = 'bold 14px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillText(
+    `Row ${r + 1}, Col ${c + 1} · Stitches X:${startX + 1}–${endX} / Y:${startY + 1}–${endY} · ${pattern.fabricCount}ct Aida`,
+    24,
+    53
+  );
+
+  // White grid canvas area
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(padLeft, padTop, gridW, gridH);
+
+  // Render stitch cells (tinted color + bold symbol)
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let y = 0; y < stitchesH; y++) {
+    const curRow = startY + y;
+    for (let x = 0; x < stitchesW; x++) {
+      const curCol = startX + x;
+      const cell = pattern.grid[curRow]?.[curCol];
+      if (!cell) continue;
+      const color = pattern.palette[cell.colorIndex] || pattern.palette[0];
+      const cx = padLeft + x * cellPx;
+      const cy = padTop + y * cellPx;
+
+      const tr = Math.floor(255 - (255 - color.r) * 0.24);
+      const tg = Math.floor(255 - (255 - color.g) * 0.24);
+      const tb = Math.floor(255 - (255 - color.b) * 0.24);
+      ctx.fillStyle = `rgb(${tr}, ${tg}, ${tb})`;
+      ctx.fillRect(cx, cy, cellPx, cellPx);
+
+      ctx.fillStyle = '#1A1615';
+      ctx.font = 'bold 15px Georgia, serif';
+      ctx.fillText(color.symbol, cx + cellPx / 2, cy + cellPx / 2 + 1);
+    }
+  }
+
+  // Thin 1x1 grid lines
+  ctx.strokeStyle = 'rgba(150, 140, 130, 0.45)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= stitchesW; x++) {
+    const gx = padLeft + x * cellPx + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(gx, padTop);
+    ctx.lineTo(gx, padTop + gridH);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= stitchesH; y++) {
+    const gy = padTop + y * cellPx + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(padLeft, gy);
+    ctx.lineTo(padLeft + gridW, gy);
+    ctx.stroke();
+  }
+
+  // Bold 10x10 Aida grid lines + coordinate labels
+  ctx.strokeStyle = '#2C2523';
+  ctx.lineWidth = 2.5;
+  ctx.fillStyle = '#433936';
+  ctx.font = 'bold 13px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+
+  for (let x = 0; x <= stitchesW; x++) {
+    const absX = startX + x;
+    const gx = padLeft + x * cellPx;
+    if (absX % 10 === 0 || x === 0 || x === stitchesW) {
+      ctx.beginPath();
+      ctx.moveTo(gx, padTop);
+      ctx.lineTo(gx, padTop + gridH);
+      ctx.stroke();
+    }
+    if (x < stitchesW && ((absX + 1) % 10 === 0 || absX + 1 === 1)) {
+      ctx.fillText(`${absX + 1}`, gx + cellPx / 2, padTop - 8);
+    }
+  }
+
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let y = 0; y <= stitchesH; y++) {
+    const absY = startY + y;
+    const gy = padTop + y * cellPx;
+    if (absY % 10 === 0 || y === 0 || y === stitchesH) {
+      ctx.beginPath();
+      ctx.moveTo(padLeft, gy);
+      ctx.lineTo(padLeft + gridW, gy);
+      ctx.stroke();
+    }
+    if (y < stitchesH && ((absY + 1) % 10 === 0 || absY + 1 === 1)) {
+      ctx.fillText(`${absY + 1}`, padLeft - 8, gy + cellPx / 2);
+    }
+  }
+
+  // Center crosshair arrows
+  const midX = Math.floor(pattern.width / 2);
+  const midY = Math.floor(pattern.height / 2);
+  ctx.fillStyle = '#DC2626';
+  if (midX >= startX && midX < endX) {
+    const ax = padLeft + (midX - startX) * cellPx + cellPx / 2;
+    ctx.beginPath();
+    ctx.moveTo(ax - 6, padTop - 22);
+    ctx.lineTo(ax + 6, padTop - 22);
+    ctx.lineTo(ax, padTop - 6);
+    ctx.fill();
+  }
+  if (midY >= startY && midY < endY) {
+    const ay = padTop + (midY - startY) * cellPx + cellPx / 2;
+    ctx.beginPath();
+    ctx.moveTo(padLeft - 22, ay - 6);
+    ctx.lineTo(padLeft - 22, ay + 6);
+    ctx.lineTo(padLeft - 6, ay);
+    ctx.fill();
+  }
+
+  // Backstitches overlapping this tile
+  if (pattern.backstitches && pattern.backstitches.length > 0) {
+    pattern.backstitches.forEach((bs) => {
+      const overlaps =
+        Math.max(bs.x1, bs.x2) >= startX &&
+        Math.min(bs.x1, bs.x2) <= endX &&
+        Math.max(bs.y1, bs.y2) >= startY &&
+        Math.min(bs.y1, bs.y2) <= endY;
+      if (!overlaps) return;
+
+      ctx.strokeStyle = bs.color || '#1A1615';
+      ctx.lineWidth = bs.strands === 2 ? 3.2 : 2;
+      ctx.beginPath();
+      ctx.moveTo(padLeft + (bs.x1 - startX) * cellPx, padTop + (bs.y1 - startY) * cellPx);
+      ctx.lineTo(padLeft + (bs.x2 - startX) * cellPx, padTop + (bs.y2 - startY) * cellPx);
+      ctx.stroke();
+    });
+  }
+
+  // Watermark only when locked
+  if (!isSheetUnlocked) {
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(-Math.PI / 6);
+    ctx.fillStyle = 'rgba(185, 28, 28, 0.22)';
+    ctx.font = 'bold 46px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SAMPLE PREVIEW · KO-FI UNLOCK', 0, -24);
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(`ko-fi.com/handlevaultofficial ($${PER_SHEET_PRICE_USD}/sheet)`, 0, 26);
+    ctx.restore();
+  }
+
+  // Footer
+  ctx.fillStyle = '#7A6E65';
+  ctx.font = 'italic 12px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    `Sovereign Cross Stitch · Sheet ${sheetNumber} of ${totalSheets} · Offline Reference Tile`,
+    canvas.width / 2,
+    canvas.height - 20
+  );
+
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('Failed to encode high-resolution PNG tile'));
+    }, 'image/png');
+  });
+}
+
+/**
+ * Generates a single downloadable 'Stitcher's Kit' .zip archive containing:
+ * 1. Printable Pattern PDF Booklet
+ * 2. DMC Floss Usage & Skein Inventory CSV
+ * 3. Series of high-resolution cropped PNG chart tiles for offline reference
+ * 4. Kit manifest README.txt
+ */
+export async function generateStitchersKitZip(
+  pattern: PatternData,
+  options: StitchersKitOptions
+): Promise<Blob> {
+  const { isPro, unlockedSheets = [], language = 'en', pageSize = 'a4', onProgress } = options;
+  const unlockedSet = new Set<number>(unlockedSheets);
+  const cleanTitle = (pattern.coupleNames || pattern.title).replace(/[^a-zA-Z0-9]+/g, '_');
+
+  const zip = new JSZip();
+
+  onProgress?.(
+    language === 'fil' ? 'Ginagawa ang PDF Pattern Booklet...' : 'Generating PDF Pattern Booklet...',
+    15
+  );
+  const pdfBlob = await generatePatternPdf(pattern, { isPro, unlockedSheets, language, pageSize });
+  zip.file(`${cleanTitle}_Pattern_Booklet.pdf`, pdfBlob);
+
+  onProgress?.(
+    language === 'fil' ? 'Inihahanda ang DMC Floss Usage CSV...' : 'Building DMC Floss Usage CSV...',
+    35
+  );
+  const flossCsv = generateFlossInventoryCsv(pattern);
+  zip.file(`${cleanTitle}_Floss_Usage.csv`, flossCsv);
+
+  // High-resolution cropped PNG chart tiles
+  const tileW = 50;
+  const tileH = 70;
+  const tileCols = Math.ceil(pattern.width / tileW);
+  const tileRows = Math.ceil(pattern.height / tileH);
+  const totalSheets = tileCols * tileRows;
+
+  const tilesFolder = zip.folder('grid_tiles');
+  let sheetNumber = 1;
+  for (let r = 0; r < tileRows; r++) {
+    for (let c = 0; c < tileCols; c++) {
+      const isSheetUnlocked = isPro || unlockedSet.has(sheetNumber);
+      const shouldInclude = isPro || isSheetUnlocked || sheetNumber === 1;
+
+      if (shouldInclude && tilesFolder) {
+        const pct = 40 + Math.round((sheetNumber / totalSheets) * 50);
+        onProgress?.(
+          language === 'fil'
+            ? `Nire-render ang Grid Tile ${sheetNumber}/${totalSheets}...`
+            : `Rendering high-res Grid Tile ${sheetNumber}/${totalSheets}...`,
+          pct
+        );
+        const pngBlob = await renderChartTileToPngBlob(
+          pattern,
+          r,
+          c,
+          tileW,
+          tileH,
+          sheetNumber,
+          totalSheets,
+          isSheetUnlocked
+        );
+        const padded = String(sheetNumber).padStart(2, '0');
+        tilesFolder.file(
+          `${cleanTitle}_Sheet_${padded}_R${r + 1}_C${c + 1}.png`,
+          pngBlob
+        );
+      }
+      sheetNumber++;
+    }
+  }
+
+  const fabricSpecs = calculateFabricSpecs(pattern.width, pattern.height, pattern.fabricCount);
+  const totalSkeins = pattern.colorStats.reduce((sum, s) => sum + s.skeinsNeeded, 0);
+  const readmeText = [
+    '============================================================',
+    `SOVEREIGN CROSS STITCH — OFFLINE STITCHER'S KIT`,
+    '============================================================',
+    `Pattern:        ${pattern.title}`,
+    pattern.coupleNames ? `Couple:         ${pattern.coupleNames}` : null,
+    pattern.weddingDate ? `Wedding Date:   ${pattern.weddingDate}` : null,
+    `Grid Size:      ${pattern.width} x ${pattern.height} stitches (${pattern.totalStitches.toLocaleString()} total)`,
+    `Aida Fabric:    ${pattern.fabricCount}-count (${fabricSpecs.widthInches}" x ${fabricSpecs.heightInches}" / ${fabricSpecs.widthCm} x ${fabricSpecs.heightCm} cm)`,
+    `Cut Fabric +3": ${fabricSpecs.cutFabricInchesW}" x ${fabricSpecs.cutFabricInchesH}"`,
+    `DMC Palette:    ${pattern.palette.length} colors (~${totalSkeins} total skeins)`,
+    `Total Sheets:   ${totalSheets} (${tileCols} cols x ${tileRows} rows, 50x70 sts per sheet)`,
+    `License Status: ${
+      isPro
+        ? 'FULL UNLOCKED PRO LICENSE'
+        : unlockedSet.size > 0
+        ? `PER-SHEET UNLOCKED (${Array.from(unlockedSet).sort((a, b) => a - b).join(', ')})`
+        : 'FREE SAMPLE PREVIEW (Sheet 1 watermarked)'
+    }`,
+    '',
+    'CONTENTS OF THIS KIT:',
+    `1. ${cleanTitle}_Pattern_Booklet.pdf  — Printable cover, DMC key & chart sheets`,
+    `2. ${cleanTitle}_Floss_Usage.csv      — Spreadsheet shopping & bobbin inventory`,
+    `3. grid_tiles/                        — High-res cropped PNG chart sheets for offline tablets/phones`,
+    '',
+    `Unlock individual sheets (${formatUsd(PER_SHEET_PRICE_USD, true)}/sheet) or full bundle (${formatUsd(BUNDLE_PRICE_USD)}) at:`,
+    KOFI_PROFILE_URL,
+    '============================================================',
+  ]
+    .filter((line) => line !== null)
+    .join('\n');
+
+  zip.file('STITCHERS_KIT_README.txt', readmeText);
+
+  onProgress?.(language === 'fil' ? 'Bino-bundle ang ZIP file...' : 'Compressing Stitcher Kit ZIP...', 95);
+  return zip.generateAsync({ type: 'blob' });
+}
+

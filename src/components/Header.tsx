@@ -3,6 +3,7 @@ import { Sparkles, Check, Globe, Code2 } from 'lucide-react';
 
 interface HeaderProps {
   isPro: boolean;
+  unlockedSheetsCount?: number;
   onOpenCheckout: () => void;
   onOpenCodeBox: () => void;
   language: 'en' | 'fil';
@@ -13,6 +14,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   isPro,
+  unlockedSheetsCount = 0,
   onOpenCheckout,
   onOpenCodeBox,
   language,
@@ -112,15 +114,19 @@ export const Header: React.FC<HeaderProps> = ({
             {isPro ? (
               <div className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg whitespace-nowrap">
                 <Check className="w-3.5 h-3.5 text-emerald-700" />
-                <span>{language === 'fil' ? 'PRO Wedding Active' : 'PRO License Active'}</span>
+                <span>{language === 'fil' ? 'All Sheets Unlocked (PRO)' : 'PRO License Active'}</span>
               </div>
             ) : (
               <button
                 onClick={onOpenCheckout}
-                className="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#2C2523] hover:bg-[#433936] rounded-lg shadow-sm transition-all whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#2C2523] hover:bg-[#433936] rounded-lg shadow-sm transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#E6C687]" />
-                <span>{language === 'fil' ? 'Mag-upgrade sa PRO (₱499)' : 'Upgrade to PRO (₱499)'}</span>
+                <span>
+                  {unlockedSheetsCount > 0
+                    ? `${unlockedSheetsCount} Sheet · Upgrade ($2.49/sh)`
+                    : 'Unlock Ko-fi ($2.49/sh · $22.41)'}
+                </span>
               </button>
             )}
           </div>

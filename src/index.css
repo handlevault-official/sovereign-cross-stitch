@@ -27,3 +27,20 @@
   background-size: 16px 16px;
 }
 
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .print-sheet-target,
+  .print-sheet-target * {
+    visibility: visible !important;
+  }
+  .print-sheet-target {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border: none !important;
+    transform: none !important;
+  }
+}

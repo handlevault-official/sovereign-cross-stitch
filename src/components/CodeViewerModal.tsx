@@ -207,54 +207,37 @@ export function calculateFabricSpecs(widthStitches: number, heightStitches: numb
 }`
     },
     {
-      name: 'pdfGenerator.ts',
+      name: 'pdfGenerator.ts & Kit ZIP',
       path: 'src/utils/pdfGenerator.ts',
       language: 'typescript',
-      descriptionFil: 'Paggawa ng commercial multi-page PDF chart na may DMC symbols, grid mapping, at thread shopping key.',
-      descriptionEn: 'Generates multi-page high resolution PDF charts with symbol legends and multi-page printable layout.',
-      content: `import jsPDF from 'jspdf';
+      descriptionFil: 'PDF booklet (Sheets 1–9), per-sheet unlocks, at pagbuo ng offline Stitcher Kit ZIP (PDF + CSV + PNG tiles).',
+      descriptionEn: 'Generates multi-page PDF booklets (Sheets 1–9) and packages offline Stitcher Kit ZIP bundles (PDF + CSV + HD PNG tiles).',
+      content: `import { jsPDF } from 'jspdf';
+import JSZip from 'jszip';
+import { generateFlossInventoryCsv } from './exportData';
+import { KOFI_PROFILE_URL, BUNDLE_PRICE_USD, PER_SHEET_PRICE_USD, formatUsd } from './pricing';
 import { PatternData } from '../types';
-import { calculateFabricSpecs } from './colorMatcher';
 
-export async function generatePatternPdf(pattern: PatternData, isPro: boolean = true): Promise<void> {
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
-  });
+export interface PDFExportOptions {
+  isPro: boolean;
+  unlockedSheets?: number[];
+  language?: 'en' | 'fil';
+  pageSize?: 'a4' | 'letter';
+}
 
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 15;
+export async function generateStitchersKitZip(
+  pattern: PatternData,
+  options: PDFExportOptions
+): Promise<Blob> {
+  const zip = new JSZip();
+  const pdfBlob = await generatePatternPdf(pattern, options);
+  const flossCsv = generateFlossInventoryCsv(pattern);
+  const cleanTitle = (pattern.coupleNames || pattern.title).replace(/[^a-zA-Z0-9]+/g, '_');
 
-  // Cover Page
-  doc.setFillColor(44, 37, 35);
-  doc.rect(0, 0, pageWidth, 28, 'F');
-
-  doc.setTextColor(250, 247, 242);
-  doc.setFont('times', 'bold');
-  doc.setFontSize(18);
-  doc.text('SOVEREIGN CROSS STITCH', margin, 18);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(230, 198, 135);
-  doc.text('WEDDING HEIRLOOM EDITION | COMMERCIAL CHART', pageWidth - margin, 18, { align: 'right' });
-
-  // Title & Metadata
-  doc.setTextColor(44, 37, 35);
-  doc.setFont('times', 'bold');
-  doc.setFontSize(22);
-  doc.text(pattern.title, margin, 42);
-
-  if (pattern.coupleNames) {
-    doc.setFont('times', 'italic');
-    doc.setFontSize(14);
-    doc.setTextColor(184, 142, 60);
-    doc.text(\`\${pattern.coupleNames} • \${pattern.weddingDate || ''}\`, margin, 50);
-  }
-
-  doc.save(\`\${pattern.title.replace(/\\s+/g, '_')}_CrossStitch_Pattern.pdf\`);
+  zip.file(\`\${cleanTitle}_Pattern_Booklet.pdf\`, pdfBlob);
+  zip.file(\`\${cleanTitle}_Floss_Usage.csv\`, flossCsv);
+  // + grid_tiles/Sheet_01.._09.png rendered via offscreen Canvas
+  return zip.generateAsync({ type: 'blob' });
 }`
     },
     {
@@ -304,33 +287,56 @@ export const DMC_PALETTE: DMCColor[] = [
       name: 'package.json',
       path: 'package.json',
       language: 'json',
-      descriptionFil: 'NPM configuration, scripts, at mga kailangan na dependencies.',
-      descriptionEn: 'NPM package configuration, scripts, and production dependencies.',
+      descriptionFil: 'NPM configuration para sa GitHub & GitHub Actions CI/CD deployment.',
+      descriptionEn: 'NPM package configuration for GitHub & GitHub Actions CI/CD deployment.',
       content: `{
   "name": "sovereign-cross-stitch",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --port=3000 --host=0.0.0.0",
+    "dev": "tsx server.ts",
+    "start": "node server.ts",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/canvas-confetti": "^1.9.0",
-    "@vitejs/plugin-react": "^6.1.1",
     "canvas-confetti": "^1.9.4",
+    "d3": "^7.9.0",
     "jspdf": "^4.2.1",
+    "jszip": "^3.10.1",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "react": "^19.0.1",
-    "react-dom": "^19.0.1",
-    "tailwindcss": "^4.3.3",
-    "vite": "^8.3.0"
+    "react-dom": "^19.0.1"
   }
 }`
+    },
+    {
+      name: 'pricing.ts',
+      path: 'src/utils/pricing.ts',
+      language: 'typescript',
+      descriptionFil: 'Ko-fi USD licensing constants ($2.49/sheet o $22.41 USD bundle = ₱1,299 PHP equivalent para sa Sheets 1–9).',
+      descriptionEn: 'Ko-fi USD licensing constants ($2.49/sheet or $22.41 USD bundle = ₱1,299 PHP equivalent across Sheets 1–9).',
+      content: `export const KOFI_PROFILE_URL = 'https://ko-fi.com/handlevaultofficial';
+export const STANDARD_BOOKLET_SHEETS = 9;
+export const BUNDLE_PRICE_PHP_EQUIV = 1299;
+export const PER_SHEET_PRICE_USD = 2.49;
+export const BUNDLE_PRICE_USD = 22.41; // ₱1,299 PHP equiv. ÷ 9 sheets = $2.49/sheet`
+    },
+    {
+      name: 'github-push.sh',
+      path: '.github/workflows/deploy.yml',
+      language: 'bash',
+      descriptionFil: 'Mga utos para i-push sa GitHub at i-deploy gamit ang GitHub Actions.',
+      descriptionEn: 'Commands to initialize, push to GitHub, and trigger GitHub Actions deployment.',
+      content: `git init
+git add -A
+git commit -m "Sovereign Cross Stitch v1.0: 9-Sheet Booklet, Stitcher Kit ZIP & Ko-fi USD"
+git branch -M main
+git remote add origin https://github.com/<your-username>/sovereign-cross-stitch.git
+git push -u origin main`
     }
   ];
 

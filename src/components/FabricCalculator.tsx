@@ -47,8 +47,8 @@ export const FabricCalculator: React.FC<FabricCalculatorProps> = ({
   const [appliedToast, setAppliedToast] = useState(false);
 
   // Market Price per DMC Skein & Budget Planning
-  const [currency, setCurrency] = useState<'₱' | '$'>('₱');
-  const [pricePerSkein, setPricePerSkein] = useState<number>(55); // Default ~₱55 PHP per skein
+  const [currency, setCurrency] = useState<'₱' | '$'>('$');
+  const [pricePerSkein, setPricePerSkein] = useState<number>(1.25); // Default $1.25 USD per skein
   const [includeFramingInBudget, setIncludeFramingInBudget] = useState<boolean>(true);
 
   // Stitched Design Dimensions

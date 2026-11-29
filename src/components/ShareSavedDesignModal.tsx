@@ -205,7 +205,11 @@ export const ShareSavedDesignModal: React.FC<ShareSavedDesignModalProps> = ({
     const pinUrl = `https://www.pinterest.com/pin/create/button/?url=${encodeURIComponent(
       directLink
     )}&media=${encodeURIComponent(entry.previewUrl)}&description=${encodeURIComponent(description)}`;
-    window.open(pinUrl, '_blank', 'noopener,noreferrer');
+    const anchor = document.createElement('a');
+    anchor.href = pinUrl;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.click();
   };
 
   // Reconstruct full pattern for full social studio

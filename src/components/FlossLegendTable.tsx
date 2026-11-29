@@ -371,7 +371,7 @@ export const FlossLegendTable: React.FC<FlossLegendTableProps> = ({
       )
       .join('\n');
 
-    const header = `=== SOVEREIGN CROSS STITCH - MISSING THREADS SHOPPING CHECKLIST ===\nPattern: ${pattern.title}\nMissing Colors to Buy: ${missingOnly.length} of ${pattern.colorStats.length}\nTotal Skeins to Buy: ${totalShortageSkeins} skeins\nEstimated Floss Cost: ~₱${(totalShortageSkeins * 35).toLocaleString()} (~$${(totalShortageSkeins * 1.4).toFixed(2)})\n\n`;
+    const header = `=== SOVEREIGN CROSS STITCH - MISSING THREADS SHOPPING CHECKLIST ===\nPattern: ${pattern.title}\nMissing Colors to Buy: ${missingOnly.length} of ${pattern.colorStats.length}\nTotal Skeins to Buy: ${totalShortageSkeins} skeins\nEstimated Floss Cost: ~$${(totalShortageSkeins * 1.25).toFixed(2)} USD\n\n`;
 
     navigator.clipboard.writeText(header + shortageList);
     setCopiedMissing(true);
@@ -628,10 +628,8 @@ export const FlossLegendTable: React.FC<FlossLegendTableProps> = ({
                   {language === 'fil' ? 'Tinatayang Halaga' : 'Estimated Cost'}
                 </div>
                 <div className="font-mono text-sm font-bold text-[#2C2523]">
-                  ~₱{(totalShortageSkeins * 35).toLocaleString()}{' '}
-                  <span className="text-xs font-normal text-[#7A6E65]">
-                    (~${(totalShortageSkeins * 1.4).toFixed(2)})
-                  </span>
+                  ~${(totalShortageSkeins * 1.25).toFixed(2)}{' '}
+                  <span className="text-xs font-normal text-[#7A6E65]">USD</span>
                 </div>
               </div>
             </div>

@@ -27,15 +27,23 @@ import { PatternData } from '../types';
 import { calculateFabricSpecs } from '../utils/colorMatcher';
 import { loadAnnotations } from '../utils/annotationStorage';
 import { calculateBackstitchStats } from '../utils/outlineDetector';
+import {
+  BUNDLE_PRICE_USD,
+  PER_SHEET_PRICE_USD,
+  formatUsd,
+} from '../utils/pricing';
 
 export interface PrintPreviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   pattern: PatternData;
   isPro: boolean;
+  unlockedSheets?: number[];
+  initialSheet?: number | null;
   language: 'en' | 'fil';
   onDownloadPdf: () => void;
   onOpenCheckout?: () => void;
+  onUnlockSheet?: (sheetNumber: number) => void;
 }
 
 type PaperSize = 'a4' | 'letter';
@@ -46,9 +54,12 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   onClose,
   pattern,
   isPro,
+  unlockedSheets = [],
+  initialSheet = null,
   language,
   onDownloadPdf,
   onOpenCheckout,
+  onUnlockSheet,
 }) => {
   // Navigation & Page State
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -56,6 +67,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   const [colorMode, setColorMode] = useState<PrintColorMode>('color');
   const [showGuides, setShowGuides] = useState<boolean>(true);
   const [zoomLevel, setZoomLevel] = useState<number>(1); // 1 = 100%, 0.8 = fit, 1.25 = zoom in
+  const unlockedSet = new Set<number>(unlockedSheets);
 
   const printAreaRef = useRef<HTMLDivElement>(null);
 
@@ -98,6 +110,15 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, totalPages, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (initialSheet && initialSheet >= 1 && initialSheet <= totalChartPages) {
+      setCurrentPage(1 + totalLegendPages + backstitchPages + initialSheet);
+    } else {
+      setCurrentPage(1);
+    }
+  }, [isOpen, initialSheet, totalLegendPages, backstitchPages, totalChartPages]);
 
   if (!isOpen) return null;
 
@@ -412,7 +433,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             {/* Pages 3+: Chart Sheets */}
             {Array.from({ length: totalChartPages }).map((_, cIdx) => {
               const sheetNum = cIdx + 1;
-              const pNum = 1 + totalLegendPages + sheetNum;
+              const pNum = 1 + totalLegendPages + backstitchPages + sheetNum;
               const isSelected = currentPage === pNum;
               const r = Math.floor(cIdx / tileCols);
               const c = cIdx % tileCols;
@@ -420,7 +441,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               const eX = Math.min(pattern.width, (c + 1) * tileW);
               const sY = r * tileH + 1;
               const eY = Math.min(pattern.height, (r + 1) * tileH);
-              const isUnlocked = isPro || sheetNum === 1;
+              const isUnlocked = isPro || unlockedSet.has(sheetNum);
 
               return (
                 <button
@@ -479,7 +500,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             >
               {Array.from({ length: totalChartPages }).map((_, idx) => {
                 const sNum = idx + 1;
-                const pNum = 1 + totalLegendPages + sNum;
+                const pNum = 1 + totalLegendPages + backstitchPages + sNum;
                 const isCurrent = currentPage === pNum;
                 return (
                   <button
@@ -549,7 +570,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               {/* THE SIMULATED PHYSICAL PAPER SHEET */}
               <div
                 ref={printAreaRef}
-                className={`relative bg-[#FAF7F2] text-[#2C2523] shadow-2xl rounded-xs border border-[#D7CBB9] select-text overflow-hidden ${aspectRatioClass}`}
+                className={`print-sheet-target relative bg-[#FAF7F2] text-[#2C2523] shadow-2xl rounded-xs border border-[#D7CBB9] select-text overflow-hidden ${aspectRatioClass}`}
                 style={{
                   width: paperSize === 'a4' ? '680px' : '710px',
                   minHeight: paperSize === 'a4' ? '962px' : '918px',
@@ -724,7 +745,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                           </span>
                         ) : (
                           <span className="text-amber-800 font-semibold">
-                            ⚠ Free Preview Edition · Unlock Full Multi-Page Booklet for ₱499
+                            ⚠ Free Preview · Unlock per sheet ({formatUsd(PER_SHEET_PRICE_USD, true)}) or all ({formatUsd(BUNDLE_PRICE_USD)}) on Ko-fi
                           </span>
                         )}
                       </div>
@@ -1267,16 +1288,28 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                       </div>
                     </div>
 
-                    {/* Watermark for Free Tier */}
-                    {!isPro && (
-                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
-                        <div className="rotate-[-30deg] text-center p-6 bg-white/85 border-2 border-dashed border-red-400 rounded-xl shadow-lg">
+                    {/* Watermark for Free / Locked Sheet */}
+                    {!isPro && !unlockedSet.has(chartSheetIndex) && (
+                      <div className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
+                        <div className="rotate-[-24deg] text-center p-6 bg-white/90 border-2 border-dashed border-red-400 rounded-xl shadow-lg pointer-events-auto">
                           <div className="font-serif font-bold text-2xl text-red-600 tracking-wider">
                             SAMPLE PREVIEW ONLY
                           </div>
                           <div className="text-xs font-medium text-red-800 mt-1">
-                            Unlock complete high-res printable charts for ₱499
+                            Unlock Sheet {chartSheetIndex} ({formatUsd(PER_SHEET_PRICE_USD, true)} USD) or All {totalChartPages} Sheets ({formatUsd(BUNDLE_PRICE_USD)} USD) via Ko-fi
                           </div>
+                          {(onUnlockSheet || onOpenCheckout) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onUnlockSheet) onUnlockSheet(chartSheetIndex);
+                                else onOpenCheckout?.();
+                              }}
+                              className="mt-3 px-4 py-1.5 rounded-lg bg-[#2C2523] hover:bg-[#433936] text-white text-xs font-semibold shadow-sm cursor-pointer"
+                            >
+                              Unlock Sheet {chartSheetIndex} ({formatUsd(PER_SHEET_PRICE_USD, true)} USD)
+                            </button>
+                          )}
                         </div>
                       </div>
                     )}
