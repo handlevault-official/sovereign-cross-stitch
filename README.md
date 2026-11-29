@@ -2,6 +2,8 @@
 
 <img src="./assets/sovereign-cross-stitch.png" alt="Embroidery hoop with a pink cross-stitch heart pattern, a needle and thread skeins" width="700" />
 
+---
+
 # 🧵 Sovereign Cross Stitch Pattern Studio
 
 Heirloom & Wedding Cross-Stitch Pattern Generator built with React, TypeScript, Vite, Tailwind CSS, jsPDF, JSZip, and D3.js.
