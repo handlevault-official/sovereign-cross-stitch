@@ -30,6 +30,7 @@ import { ShareProgressModal } from './components/ShareProgressModal';
 import { PatternImageExportModal } from './components/PatternImageExportModal';
 import { EstimatedHourlyStitchesCard } from './components/EstimatedHourlyStitchesCard';
 import { TEMPLATES } from './data/dmcPalette';
+import heroWeddingStitchImg from './assets/images/hero_wedding_stitch_1793018916709.jpg';
 import { processImageToPattern, calculateFabricSpecs } from './utils/colorMatcher';
 import { generatePatternPdf, generateStitchersKitZip } from './utils/pdfGenerator';
 import { loadAnnotations } from './utils/annotationStorage';
@@ -1005,7 +1006,7 @@ export default function App() {
             {/* Right Showcase Photo */}
             <div className="lg:col-span-5 relative min-h-[300px] lg:min-h-full bg-[#EAE2D5] border-t lg:border-t-0 lg:border-l border-[#E8E1D5]">
               <img
-                src="/src/assets/images/hero_wedding_stitch_1793018916709.jpg"
+                src={heroWeddingStitchImg}
                 alt="Heirloom wedding cross stitch in embroidery hoop"
                 className="w-full h-full object-cover"
                 referrerPolicy="no-referrer"

@@ -26,6 +26,7 @@ import { PatternData } from '../types';
 import { calculateFabricSpecs } from '../utils/colorMatcher';
 import { loadAnnotations } from '../utils/annotationStorage';
 import { calculateBackstitchStats } from '../utils/outlineDetector';
+import { getSheetTileDimensions } from '../utils/tiling';
 
 export interface PrintPreviewModalProps {
   isOpen: boolean;
@@ -56,9 +57,8 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
   const printAreaRef = useRef<HTMLDivElement>(null);
 
-  // Tiling metrics (50 stitches wide by 70 stitches tall per chart page)
-  const tileW = 50;
-  const tileH = 70;
+  // Tiling metrics (balanced 50x50 for 150x150, 50x70 for larger sheets)
+  const { tileW, tileH } = getSheetTileDimensions(pattern.width, pattern.height);
   const tileCols = Math.ceil(pattern.width / tileW);
   const tileRows = Math.ceil(pattern.height / tileH);
   const totalChartPages = tileCols * tileRows;

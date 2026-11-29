@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileText, Printer } from 'lucide-react';
 import { PatternData } from '../types';
+import { getSheetTileDimensions } from '../utils/tiling';
 
 interface PageOverviewMapProps {
   pattern: PatternData;
@@ -13,8 +14,7 @@ export const PageOverviewMap: React.FC<PageOverviewMapProps> = ({
   onOpenPrintPreview,
   language,
 }) => {
-  const tileW = 50;
-  const tileH = 70;
+  const { tileW, tileH } = getSheetTileDimensions(pattern.width, pattern.height);
   const tileCols = Math.ceil(pattern.width / tileW);
   const tileRows = Math.ceil(pattern.height / tileH);
   const totalBookletSheets = tileCols * tileRows;
@@ -34,8 +34,8 @@ export const PageOverviewMap: React.FC<PageOverviewMapProps> = ({
           </div>
           <p className="text-xs text-[#7A6E65] mt-1">
             {language === 'fil'
-              ? `Hinahati sa Sheets 1–${totalBookletSheets} (50×70 sts bawat sheet). I-click ang anumang sheet upang tingnan sa Print Preview.`
-              : `Segmented into Sheets 1–${totalBookletSheets} (50×70 sts/sheet). Click any sheet to inspect in Print Preview.`}
+              ? `Hinahati sa Sheets 1–${totalBookletSheets} (${tileW}×${tileH} sts bawat sheet). I-click ang anumang sheet upang tingnan sa Print Preview.`
+              : `Segmented into Sheets 1–${totalBookletSheets} (${tileW}×${tileH} sts/sheet). Click any sheet to inspect in Print Preview.`}
           </p>
         </div>
 

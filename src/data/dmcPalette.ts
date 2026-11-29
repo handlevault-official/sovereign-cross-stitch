@@ -1,4 +1,7 @@
 import { DMCColor } from '../types';
+import ringsTemplateImg from '../assets/images/template_wedding_rings_1793018917157.jpg';
+import silhouetteTemplateImg from '../assets/images/template_bridal_silhouette_1793018918245.jpg';
+import monogramTemplateImg from '../assets/images/template_monogram_floral_1793018917993.jpg';
 
 export const DMC_PALETTE: DMCColor[] = [
   // Whites, Creams & Ivories
@@ -112,7 +115,7 @@ export const TEMPLATES: Record<string, {
     dimensions: '300 x 450 (1-Year Masterpiece)',
     defaultWidth: 150,
     defaultHeight: 225,
-    imageSrc: '/src/assets/images/template_wedding_rings_1793018917157.jpg',
+    imageSrc: ringsTemplateImg,
     defaultColors: 28,
     sampleCouple: 'Sarah & David',
     sampleDate: 'September 14, 2026'
@@ -125,7 +128,7 @@ export const TEMPLATES: Record<string, {
     dimensions: '200 x 300 (Large Tapestry)',
     defaultWidth: 140,
     defaultHeight: 210,
-    imageSrc: '/src/assets/images/template_bridal_silhouette_1793018918245.jpg',
+    imageSrc: silhouetteTemplateImg,
     defaultColors: 24,
     sampleCouple: 'April & Christian',
     sampleDate: 'December 28, 2026'
@@ -138,7 +141,7 @@ export const TEMPLATES: Record<string, {
     dimensions: '150 x 150 (Medium Keepsake)',
     defaultWidth: 120,
     defaultHeight: 120,
-    imageSrc: '/src/assets/images/template_monogram_floral_1793018917993.jpg',
+    imageSrc: monogramTemplateImg,
     defaultColors: 20,
     sampleCouple: 'Maria & Joshua',
     sampleDate: 'October 24, 2026'

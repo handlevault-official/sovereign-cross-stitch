@@ -5,6 +5,7 @@ import { calculateBackstitchStats } from './outlineDetector';
 import { loadAnnotations } from './annotationStorage';
 import { generateFlossInventoryCsv } from './exportData';
 import { KOFI_MEMBERSHIP_URL } from './pricing';
+import { getSheetTileDimensions } from './tiling';
 import { PatternData, ProjectAnnotation } from '../types';
 
 export interface PDFExportOptions {
@@ -171,8 +172,9 @@ export async function generatePatternPdf(pattern: PatternData, options: PDFExpor
   doc.setFont('times', 'italic');
   doc.setFontSize(8.5);
   doc.setTextColor(...mutedColor);
-  const tileCols = Math.ceil(pattern.width / 50);
-  const tileRows = Math.ceil(pattern.height / 70);
+  const { tileW, tileH } = getSheetTileDimensions(pattern.width, pattern.height);
+  const tileCols = Math.ceil(pattern.width / tileW);
+  const tileRows = Math.ceil(pattern.height / tileH);
   const totalPatternSheets = tileCols * tileRows;
   const totalChartPages = totalPatternSheets;
   const footerText =
@@ -945,9 +947,7 @@ export async function generatePatternPdf(pattern: PatternData, options: PDFExpor
   // ==========================================
   // PAGES 3+: MULTI-PAGE STITCH CHARTS
   // ==========================================
-  // Slice into 50 x 70 stitch tiles
-  const tileW = 50;
-  const tileH = 70;
+  // Slice into balanced chart tiles (50x50 on 150x150, 50x70 otherwise)
 
   let pageIndex = 1;
   for (let r = 0; r < tileRows; r++) {
@@ -1576,8 +1576,7 @@ export async function generateStitchersKitZip(
   zip.file(`${cleanTitle}_Floss_Usage.csv`, flossCsv);
 
   // High-resolution cropped PNG chart tiles
-  const tileW = 50;
-  const tileH = 70;
+  const { tileW, tileH } = getSheetTileDimensions(pattern.width, pattern.height);
   const tileCols = Math.ceil(pattern.width / tileW);
   const tileRows = Math.ceil(pattern.height / tileH);
   const totalSheets = tileCols * tileRows;
@@ -1627,7 +1626,7 @@ export async function generateStitchersKitZip(
     `Aida Fabric:    ${pattern.fabricCount}-count (${fabricSpecs.widthInches}" x ${fabricSpecs.heightInches}" / ${fabricSpecs.widthCm} x ${fabricSpecs.heightCm} cm)`,
     `Cut Fabric +3": ${fabricSpecs.cutFabricInchesW}" x ${fabricSpecs.cutFabricInchesH}"`,
     `DMC Palette:    ${pattern.palette.length} colors (~${totalSkeins} total skeins)`,
-    `Total Sheets:   ${totalSheets} (${tileCols} cols x ${tileRows} rows, 50x70 sts per sheet)`,
+    `Total Sheets:   ${totalSheets} (${tileCols} cols x ${tileRows} rows, ${tileW}x${tileH} sts per sheet)`,
     `Edition:        FULL MULTI-PAGE PRINT-READY EDITION`,
     '',
     'CONTENTS OF THIS KIT:',
