@@ -7,7 +7,6 @@
 
 Heirloom & Wedding Cross-Stitch Pattern Generator built with React, TypeScript, Vite, Tailwind CSS, jsPDF, JSZip, and D3.js.
 
-
 </div>
 
 ---
@@ -48,13 +47,3 @@ npm run dev
 npm run lint
 npm run build
 npm start
-
-
----
-
-<div align="center">
-
-Built by **HandleVault Digital**
-
-</div>
-```
